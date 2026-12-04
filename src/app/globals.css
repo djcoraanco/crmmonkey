@@ -1,0 +1,561 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  Sistema de diseño de Vocero: la misma marca que vocerocrm.com dentro del CRM.
+  Papel frío (#f6f8fc), tinta azul marino, acento azul eléctrico con remate
+  cian, tipografía Archivo para la interfaz, Instrument Serif itálica para los
+  acentos editoriales e IBM Plex Mono para etiquetas y horas.
+
+  El tema activo se selecciona con `data-theme` en <html> (ver src/lib/theme.ts):
+  el servidor lo escribe desde la cookie, así que no hay parpadeo.
+  Los tokens de acento (--accent*) se sobreescriben en runtime por el
+  white-label de la organización (Configuración → Marca), para AMBOS temas.
+*/
+@layer base {
+  :root {
+    color-scheme: light;
+
+    /* 061 — La familia de la interfaz (ver layout.tsx). 062 la cambia con
+       data-letra. */
+    /* Plus Jakarta Sans para el cuerpo y Nunito (800/900) para los
+       títulos (`font-display`), servidas por next/font sin CDN en runtime. */
+    --font-sans: var(--font-body), var(--font-urbanist);
+    /* 062 — Tamaño (zoom de la app) y densidad (filas y espacio entre
+       tarjetas). Los cambia Ajustes → Apariencia con data-tamano y
+       data-densidad. */
+    --escala: 1;
+    --hueco: 12px;
+
+    /* neutros del prototipo (pizarra con tinte turquesa) */
+    --bg: #ffffff;
+    --bg-subtle: #eef4f5;
+    --bg-panel: #e6eff1;
+    --bg-hover: #dde9ec;
+    /* Lo que flota sobre la página: diálogos, cajones, menús. En claro es el
+       mismo blanco de siempre; en oscuro se aclara para despegarse. */
+    --bg-raised: #ffffff;
+    --text: #0d1d25;
+    --text-2: #2d4550;
+    --text-3: #46606a;
+    --text-4: #7d949d;
+    --border: #d3e1e5;
+    --border-strong: #bccfd5;
+    /* Chips dentro de una fila y la fila bajo el cursor. En claro coinciden
+       con --bg y --bg-subtle; en oscuro NO: ahí --bg-subtle es más oscuro que
+       --bg y un chip con fondo --bg desaparece dentro de la fila. */
+    --chip-bg: #ffffff;
+    --row-hover: #eef4f5;
+    /* 215 — Lo no hábil del calendario de Citas (ver .cal-off). */
+    --cal-off: #eef4f5;
+
+    /* Chat: el cliente entra en verde WhatsApp, el CRM contesta en el acento */
+    --chat-bg: #eef4f5;
+    /* Los dibujos del fondo del chat, a la WhatsApp (ver .thread-bg). El
+       tono va dentro del SVG: negro muy tenue en claro, blanco en oscuro.
+       Ruta absoluta: dentro de una variable, una relativa se resolvería
+       contra la página. */
+    --chat-dibujos: url("/fondo-chat/claro.svg");
+    --bubble-in: #c3d7dd;
+    --bubble-in-border: #b3cbd2;
+    --bubble-out: #cff1ee;
+    --bubble-out-border: #a9dfda;
+    --bubble-out-text: var(--text);
+
+    /* Acento (default: turquesa; el white-label lo sobreescribe) */
+    --accent: #009c98;
+    --accent-hover: #00807d;
+    --accent-soft: #a6e0dd;
+    --accent-tint: #c8ecea;
+    --accent-text: #006b68;
+    --accent-fg: #0f1419;
+    /* El acento como TINTA (una hora, un enlace) y como anillo de foco. En
+       claro son el acento mismo; en oscuro, sus variantes aclaradas: el
+       acento sólido es para rellenos y ahí no alcanza AA como texto. */
+    --accent-ink: var(--accent);
+    --ring: var(--accent);
+    /* Velo translúcido ENCIMA del acento (contadores dentro de un chip). */
+    --accent-veil: rgba(255, 255, 255, 0.22);
+    /* 039: fondo del fragmento citado dentro de una burbuja (cualquier color). */
+    --quote-bg: rgba(0, 0, 0, 0.05);
+    --quote-bg-hover: rgba(0, 0, 0, 0.09);
+    --bg-active: #e0f3f2;
+
+    /* Estado: color puro + tríada (tint = fondo, soft = borde, text = tinta) */
+    --success: #1fb35b;
+    --success-tint: #e9f7ee;
+    --success-soft: #c9ebd6;
+    --success-text: #157a41;
+
+    --warning: #f2a71b;
+    --warning-tint: #fef6e6;
+    --warning-soft: #f8e3b5;
+    --warning-text: #935f0b;
+
+    --danger: #d94a4a;
+    --danger-tint: #fdf0f0;
+    --danger-soft: #f5cccc;
+    --danger-text: #b73535;
+    --danger-fg: #ffffff;
+
+    --info: #1d64d8;
+    --info-tint: #e8f0fd;
+    --info-soft: #c6d8f7;
+    --info-text: #1650b0;
+
+    /* Superficies auxiliares */
+    --overlay: rgba(5, 18, 24, 0.55);
+    --knob: #ffffff;
+
+    /* Radios y sombras (las de la landing, con tinte azul marino) */
+    --radius-sm: 10px;
+    --radius: 14px;
+    --radius-lg: 20px;
+    --shadow-sm: 0 1px 2px rgba(20, 40, 30, 0.05);
+    --shadow-md: 0 14px 40px -16px rgba(20, 40, 30, 0.16);
+    --shadow-pop: 0 30px 80px -20px rgba(8, 27, 82, 0.22),
+      0 8px 24px -12px rgba(8, 27, 82, 0.12);
+
+    /* Densidad de filas de conversación */
+    --row-py: 11px;
+
+    /* 061 — Diseño de tarjetas (Menta). El marco es el fondo que se ve entre
+       las tarjetas; la tarjeta, cada zona (riel, lista, hilo, panel). */
+    --marco-1: #eef4f5;
+    --marco-2: #e3eef0;
+    --radio-tarjeta: 14px;
+    /* 062 — Contorno de la tarjeta (Alto contraste), pintado por dentro y
+       encima del contenido (ver .tarjeta::after). */
+    --contorno-tarjeta: none;
+    --sombra-tarjeta: 0 1px 2px rgba(20, 40, 30, 0.04),
+      0 10px 30px -14px rgba(20, 40, 30, 0.16);
+    /* El riel de iconos y el botón de enviar: ni el acento ni el gris, la
+       tinta del tema (como en la referencia). */
+    --riel-activo: #0d1d25;
+    --riel-activo-texto: #ffffff;
+    --enviar: #009c98;
+    --enviar-texto: #0f1419;
+    /* Lo que va DENTRO de una burbuja (ver .burbuja-in / .burbuja-out): su
+       texto, lo secundario (hora, cita), los enlaces y una superficie para lo
+       que se apoya encima (un documento, el audio). */
+    --bubble-in-text: #0d1d25;
+    --bubble-in-muted: #34505a;
+    --bubble-in-link: #004c75;
+    --bubble-in-raised: #ffffff;
+    --bubble-in-line: #a9c2c9;
+    --bubble-out-muted: #3b5b5e;
+
+    /* tokens del prototipo. Contraste AAA: --fg y --muted pasan
+       ≥ 7:1 sobre --bg, --panel y --panel2 (tests/unit/contraste-prototipo). */
+    --panel: #ffffff;
+    --panel2: #f3f8f9;
+    --line: #d3e1e5;
+    --fg: #0d1d25;
+    --muted: #334155;
+    --on-accent: #0f1419;
+    --bubble-ai: #ddeff6;
+    --wa: #15a34a;
+    --ig: #c92a63;
+    --fb: #1d64d8;
+    --ok: #15803d;
+    --warn: #a14a04;
+    --bad: #b91c1c;
+  }
+
+  /*
+    Tema oscuro v2 (R8). Tres niveles que se leen de un vistazo, como en claro:
+    la barra lateral (azul marino fijo, ver `.nav-dark`) es lo más oscuro; la
+    página va un escalón ARRIBA de ella (≥ 1.25:1, si no el bicolor
+    desaparece) y lo que flota (diálogos, cajones) otro más. Antes todo vivía
+    entre #070e20 y #131f3d: barra y página a 1.04:1 y las sombras no se
+    veían. Los pisos de contraste los vigila tests/unit/contraste-temas.test.ts.
+  */
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+
+    /* Escalera de superficies, de la más honda a la más alta. --bg-subtle es
+       el hueco (hilo del chat, columnas del pipeline, fuera de horario), como
+       el papel gris del tema claro. */
+    --bg-subtle: #0a151b;
+    --bg: #13222b;
+    --row-hover: #182b36;
+    --bg-raised: #1a2e39;
+    --chip-bg: #1f3541;
+    --bg-panel: #24404d;
+    --bg-hover: #2a4a59;
+    /* 215 — Lo no hábil del calendario: el mismo hueco que en claro. */
+    --cal-off: #0a151b;
+    --text: #e6f0f2;
+    --text-2: #c3d4da;
+    /* ≥ 4.5:1 incluso sobre el hover más claro: la `.kicker` mide 10.5px. */
+    --text-3: #a9bec6;
+    /* Solo iconos y deshabilitado (≥ 3:1), nunca texto de lectura. */
+    --text-4: #7b96a1;
+    /* Bordes ≥ 1.6:1 contra la página (214) y ≥ 1.4:1 contra lo que flota. */
+    --border: #2e4a5a;
+    --border-strong: #3d5e70;
+
+    /* Chat */
+    --chat-bg: #0a151b;
+    --chat-dibujos: url("/fondo-chat/oscuro.svg");
+    --bubble-in: #1e3542;
+    --bubble-in-border: #2b4757;
+
+    /* Acento: respaldo turquesa del prototipo para este fondo; el
+       white-label lo recalcula (ver resolveAccentSet en lib/branding). */
+    --accent: #009c98;
+    --accent-hover: #29aca8;
+    --accent-soft: #0b585b;
+    --accent-tint: #0e444a;
+    --accent-text: #57bebb;
+    --accent-fg: #0f1419;
+    --accent-ink: var(--accent-text);
+    --ring: var(--accent-text);
+    --accent-veil: rgba(0, 0, 0, 0.22);
+    --quote-bg: rgba(255, 255, 255, 0.07);
+    --quote-bg-hover: rgba(255, 255, 255, 0.12);
+
+    /* Estado sobre fondo oscuro: el tono puro oscurecido (no mezclado con el
+       azul marino, que lo vuelve gris), un escalón arriba de --bg. */
+    --success: #4fd07f;
+    --success-tint: #183e26;
+    --success-soft: #28683f;
+    --success-text: #7fe0a3;
+
+    --warning: #f5b74a;
+    --warning-tint: #453315;
+    --warning-soft: #765824;
+    --warning-text: #f7c86f;
+
+    --danger: #ef6b6b;
+    --danger-tint: #562727;
+    --danger-soft: #843b3b;
+    --danger-text: #f59a9a;
+    --danger-fg: #1b0d10;
+
+    --info: #5b97f7;
+    --info-tint: #16294a;
+    --info-soft: #2a4a80;
+    --info-text: #9cc0ff;
+
+    --overlay: rgba(2, 10, 14, 0.72);
+    --knob: #dfe6fa;
+
+    /* Sombras: sobre oscuro necesitan más negro para leerse */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+    --shadow-md: 0 14px 40px -16px rgba(0, 0, 0, 0.6);
+    --shadow-pop: 0 30px 80px -20px rgba(0, 0, 0, 0.75),
+      0 8px 24px -12px rgba(0, 0, 0, 0.5);
+
+    /* 061 — Noche: la pareja oscura de Menta. Se invierten las burbujas: el
+       cliente en claro, la respuesta en una tarjeta un escalón arriba. */
+    --bubble-out: #0b514e;
+    --bubble-out-border: #0e6662;
+    --bubble-out-text: #e6f0f2;
+    --bubble-out-muted: #a8d5d2;
+    --bubble-in-text: #e6f0f2;
+    --bubble-in-muted: #a9bec6;
+    --bubble-in-link: #7cc4ff;
+    --bubble-in-raised: #26414f;
+    --bubble-in-line: #33505f;
+    --bg-active: #0f3a3d;
+    --marco-1: #050b0f;
+    --marco-2: #070f14;
+    --sombra-tarjeta: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px -14px rgba(0, 0, 0, 0.55);
+    --riel-activo: #e6f0f2;
+    --riel-activo-texto: #0d1920;
+    --enviar: #009c98;
+    --enviar-texto: #0f1419;
+
+    /* tokens del prototipo, tema oscuro. */
+    --panel: #13222b;
+    --panel2: #1a2e39;
+    --line: #243c4a;
+    --fg: #e6f0f2;
+    --muted: #cbd5e1;
+    --on-accent: #0f1419;
+    --bubble-ai: #173f4a;
+    --wa: #25d366;
+    --ig: #ea4f86;
+    --fb: #5b97f7;
+    --ok: #3bd38a;
+    --warn: #f2b544;
+    --bad: #f2706b;
+  }
+
+  /*
+    Sidebar: azul marino fijo, sin importar el tema claro/oscuro del resto de
+    la app (como el lateral de la landing). Redeclara sus neutros directamente
+    sobre el `<aside>` (ver AppNav) y la barra superior del teléfono, para que
+    las clases que ya usan (bg-subtle, border, text-2, text-3,
+    hover:bg-accent…) hereden estos valores en vez de los de `:root`.
+
+    Son SUS valores, no una copia de los del tema oscuro: la página oscura
+    vive un escalón arriba (≥ 1.25:1) para que el bicolor no desaparezca, y la
+    barra se ve idéntica en los dos temas. El acento (--accent*, para el ítem
+    activo y el avatar) lo fija por separado `accentCssVariables` en
+    lib/branding.ts, calculado contra ESTE fondo (NAV_BG).
+  */
+  .nav-dark {
+    color-scheme: dark;
+    --bg: #0b1327;
+    --bg-subtle: #070e20;
+    --bg-panel: #131f3d;
+    --bg-raised: #131f3d;
+    --bg-hover: #182750;
+    --text: #e8eefc;
+    --text-2: #a9b8dc;
+    --text-3: #7688b0;
+    --text-4: #55648a;
+    --border: #263866;
+    --border-strong: #34498a;
+    --chip-bg: #142040;
+    --row-hover: #111b36;
+    --accent-ink: var(--accent-text);
+    --ring: var(--accent);
+    --shadow-pop: 0 30px 80px -20px rgba(0, 0, 0, 0.75),
+      0 8px 24px -12px rgba(0, 0, 0, 0.5);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    letter-spacing: -0.01em;
+    text-rendering: optimizeLegibility;
+  }
+  /* Prototipo: los títulos van en Nunito, cuerpo en Plus Jakarta. */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  h1 {
+    font-weight: 900;
+  }
+  h2,
+  h3 {
+    font-weight: 800;
+  }
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--border-strong);
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer components {
+  /* Mosaico de marca: degradado del acento, como el favicon */
+  .brand-tile {
+    background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+  }
+
+  /* Rejilla difuminada del hero de la landing (login) */
+  .brand-grid {
+    background-image:
+      linear-gradient(to right, var(--accent-soft) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--accent-soft) 1px, transparent 1px);
+    background-size: 52px 52px;
+    opacity: 0.3;
+    -webkit-mask-image: radial-gradient(
+      ellipse 90% 80% at 50% 20%,
+      #000 30%,
+      transparent 75%
+    );
+    mask-image: radial-gradient(ellipse 90% 80% at 50% 20%, #000 30%, transparent 75%);
+  }
+
+  /* Resplandores suaves que flotan detrás del formulario */
+  .brand-glow {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(90px);
+    pointer-events: none;
+  }
+  .brand-glow-a {
+    width: 640px;
+    height: 640px;
+    right: -160px;
+    top: -120px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent) 16%, transparent),
+      transparent 65%
+    );
+    animation: brand-drift 14s ease-in-out infinite alternate;
+  }
+  .brand-glow-b {
+    width: 460px;
+    height: 460px;
+    left: -140px;
+    bottom: -180px;
+    background: radial-gradient(circle, rgba(0, 198, 245, 0.14), transparent 65%);
+    animation: brand-drift 18s ease-in-out infinite alternate-reverse;
+  }
+  @keyframes brand-drift {
+    from {
+      transform: translate(0, 0) scale(1);
+    }
+    to {
+      transform: translate(-40px, 30px) scale(1.08);
+    }
+  }
+
+  /* Fondo del hilo: un leve resplandor del acento en la esquina, como en el
+     mockup de la landing. Si el navegador no sabe color-mix, queda el plano. */
+  /* 061 — El fondo del hilo: el lavado del tema, con un brillo suave del
+     marco arriba (ya no el resplandor del acento: el chat es neutro, como en
+     la referencia, y el acento se queda para lo que se toca). */
+  /* Los dibujos van encima del brillo y se quedan quietos al desplazar el
+     hilo, como en WhatsApp: el fondo es de la tarjeta (hilo y compositor
+     juntos), no del contenido que se desplaza. */
+  .thread-bg {
+    background-color: var(--chat-bg);
+    background-image: var(--chat-dibujos, none),
+      radial-gradient(
+        circle at 82% 0%,
+        color-mix(in srgb, var(--marco-2) 55%, transparent),
+        transparent 60%
+      );
+    background-size: 440px 440px, auto;
+    background-repeat: repeat, no-repeat;
+  }
+
+  /* 215 — Rejilla del calendario de Citas: una línea por hora. El alto de la
+     hora lo fija el componente (--cal-hour) para que líneas y citas no se
+     desfasen si alguien lo cambia en un solo sitio. */
+  .cal-hours {
+    background-image: linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+    background-size: 100% var(--cal-hour, 48px);
+  }
+
+  /* 215 — Horas fuera del horario del negocio en Día y Semana. */
+  .cal-off {
+    background-color: var(--cal-off);
+  }
+
+  /* 215 — Un bloqueo no es una cita: rayado neutro, legible en ambos temas. */
+  .booking-hatch {
+    background-color: var(--bg-panel);
+    background-image: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--text-3) 22%, transparent) 0 1px,
+      transparent 1px 7px
+    );
+  }
+
+  /* Etiqueta editorial en mono: "01 · BANDEJA", "ETAPA", "NOTAS" */
+  .kicker {
+    @apply font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-text-3;
+  }
+}
+
+/*
+  Safari en iOS hace zoom a la página cuando enfocas un campo cuya tipografía
+  mide menos de 16px, y luego no la devuelve: escribir en la Bandeja dejaba el
+  CRM descuadrado. Por debajo de `md` subimos el mínimo de TODO campo de texto
+  (los `select` quedan fuera: abren su propia rueda nativa y varios viven como
+  chips angostos). Va con `!important` a propósito — compite contra utilidades
+  de Tailwind (`text-sm`, `text-xs`) que ganan por especificidad de clase.
+*/
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+@layer components {
+  /* 061 — El fondo de marco: se ve entre las tarjetas (y es toda la página en
+     el teléfono, donde la tarjeta ocupa la pantalla). */
+  .app-marco {
+    background: linear-gradient(150deg, var(--marco-1) 0%, var(--marco-2) 100%);
+  }
+  .tarjeta {
+    /* Solo el color: el atajo `background` borraba la imagen de fondo de lo
+       que también es tarjeta (los dibujos del chat, .thread-bg). */
+    background-color: var(--bg);
+    border-radius: var(--radio-tarjeta);
+    box-shadow: var(--sombra-tarjeta);
+    position: relative;
+  }
+  /* El contorno va en una capa ENCIMA del contenido: un outline quedaba
+     debajo de lo posicionado adentro (la cabecera sticky del panel) y una
+     sombra por fuera se recortaba en el borde de la pantalla. */
+  .tarjeta::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: var(--contorno-tarjeta);
+    pointer-events: none;
+    z-index: 25;
+  }
+
+  /* 061 — Dentro de una burbuja se redeclaran los neutros, como hace .nav-dark
+     con la barra: así la hora (text-3), la cita (quote), los enlaces
+     (accent-ink) y un documento (bg) se leen sobre la burbuja oscura sin
+     tocar cada componente. */
+  .burbuja-in {
+    --text: var(--bubble-in-text);
+    --text-2: var(--bubble-in-text);
+    --text-3: var(--bubble-in-muted);
+    --text-4: var(--bubble-in-muted);
+    --accent-ink: var(--bubble-in-link);
+    --bg: var(--bubble-in-raised);
+    --bg-subtle: var(--bubble-in-raised);
+    --border: var(--bubble-in-line);
+    --border-strong: var(--bubble-in-line);
+    --quote-bg: rgba(127, 127, 127, 0.18);
+    --quote-bg-hover: rgba(127, 127, 127, 0.28);
+    color: var(--text);
+  }
+  .burbuja-out {
+    --text: var(--bubble-out-text);
+    --text-3: var(--bubble-out-muted);
+    color: var(--text);
+  }
+}
+
+/* 062 — Ajustes → Apariencia: letra, tamaño y densidad. */
+:root[data-letra="urbanist"] { --font-sans: var(--font-urbanist), var(--font-body); }
+:root[data-letra="archivo"] { --font-sans: var(--font-archivo), var(--font-urbanist); }
+:root[data-letra="inter"] { --font-sans: var(--font-inter), var(--font-urbanist); }
+:root[data-letra="plex"] { --font-sans: var(--font-plex-sans), var(--font-urbanist); }
+:root[data-tamano="chico"] { --escala: 0.93; }
+:root[data-tamano="grande"] { --escala: 1.1; }
+:root[data-densidad="compacta"] { --row-py: 7px; --hueco: 8px; }
+:root[data-densidad="espaciosa"] { --row-py: 15px; --hueco: 16px; }
+@layer components {
+  /* El zoom va en la app y no en <body>: la altura de la app se corrige por
+     la escala para que siga midiendo la pantalla exacta. */
+  .app-escala {
+    zoom: var(--escala);
+    height: calc(100dvh / var(--escala));
+  }
+}

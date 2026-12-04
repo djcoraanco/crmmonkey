@@ -1,0 +1,12 @@
+# pnpm 11 falla (ERR_PNPM_IGNORED_BUILDS) si una dependencia trae un script de
+# instalación que nadie aprobó ni rechazó. `core-js` (lo arrastra jspdf para
+# la exportación a PDF) solo imprime un anuncio en su postinstall: se rechaza
+# explícitamente para que `pnpm install --frozen-lockfile` y `docker build` no
+# se caigan.
+allowBuilds:
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
+  core-js: false
+overrides:
+  sharp: ^0.35.5

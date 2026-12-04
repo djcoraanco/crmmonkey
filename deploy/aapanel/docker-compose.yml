@@ -1,0 +1,79 @@
+# CRM marca blanca — compose autocontenido para paneles con reverse proxy
+# (aaPanel «Add compose», Plesk, Portainer…). Guía: DEPLOY.md, escenario B.
+# La app escucha SOLO en 127.0.0.1:${PORT}; el proxy del sitio pone el HTTPS.
+services:
+  app:
+    image: ${CRM_IMAGE:-ghcr.io/djcoraanco/crmmonkey}:${CRM_TAG:-latest}
+    build:
+      context: ${CRM_BUILD_CONTEXT:-https://github.com/djcoraanco/crmmonkey.git#main}
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PORT:-3001}:3000"
+    environment:
+      PORT: 3000
+      APP_BASE_URL: ${APP_BASE_URL}
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/vocero
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      META_GRAPH_API_VERSION: ${META_GRAPH_API_VERSION:-v25.0}
+      OPENROUTER_API_TOKEN: ${OPENROUTER_API_TOKEN:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+      OPENROUTER_JUDGE_MODEL: ${OPENROUTER_JUDGE_MODEL:-}
+      CHANNELS: ${CHANNELS-whatsapp,instagram,messenger,tiktok}
+      AGENDA: ${AGENDA-on}
+      ATRIBUCION: ${ATRIBUCION-on}
+      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-}
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
+      SUPERADMIN_NAME: ${SUPERADMIN_NAME:-Administrador}
+      SUPERADMIN_ORG_NAME: ${SUPERADMIN_ORG_NAME:-}
+      BRAND_NAME: ${BRAND_NAME:-}
+      BRAND_ACCENT: ${BRAND_ACCENT:-}
+      BRAND_CURRENCY: ${BRAND_CURRENCY:-}
+      BUSINESS_DESCRIPTION: ${BUSINESS_DESCRIPTION:-}
+      WHISPER_PROVIDER: ${WHISPER_PROVIDER:-}
+      WHISPER_API_KEY: ${WHISPER_API_KEY:-}
+      WHISPER_LANGUAGE: ${WHISPER_LANGUAGE:-es}
+      BOT_API_KEY: ${BOT_API_KEY:-}
+      BRAIN_HEALTH_URL: ${BRAIN_HEALTH_URL-http://nea:8000/health}
+      BRAIN_DISPATCH_URL: ${BRAIN_DISPATCH_URL-http://nea:8000/vocero/dispatch}
+    volumes:
+      - crm_app_data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  nea:
+    image: ghcr.io/kevinrivm/nea-agent:${NEA_VERSION:-2.0.2}
+    restart: unless-stopped
+    environment:
+      CRM_BASE_URL: http://app:3000
+      CRM_BOT_API_KEY: ${BOT_API_KEY:-}
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/vocero
+      DATABASE_SCHEMA: nea
+      LLM_MODEL: ${OPENROUTER_MODEL:-z-ai/glm-5.3-flash}
+      ALLOWED_WA_IDS: ${ALLOWED_WA_IDS:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: vocero
+    volumes:
+      - crm_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vocero"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  crm_pg:
+  crm_app_data:
