@@ -57,6 +57,9 @@ COPY --from=builder --chown=vocero:vocero /app/migrate.bundle.mjs ./migrate.mjs
 COPY --from=builder --chown=vocero:vocero /app/seed-demo.bundle.mjs ./seed-demo.mjs
 COPY --from=builder --chown=vocero:vocero /app/seed-superadmin.bundle.mjs ./seed-superadmin.mjs
 COPY --from=builder --chown=vocero:vocero /app/drizzle ./drizzle
+# Marca blanca: la configuración de la instancia (config/instancia.json y sus
+# archivos), que la semilla aplica al arrancar.
+COPY --from=builder --chown=vocero:vocero /app/config ./config
 # Nombre propio a propósito: la imagen de node ya trae su docker-entrypoint.sh
 # (antepone `node` si el primer argumento no es un comando) y el nuestro le
 # pasa la posta en vez de pisarlo.

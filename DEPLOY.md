@@ -17,6 +17,11 @@ el negocio. Lo demás (logo, favicon, catálogo, agente) se termina en la app.
 | `BRAND_CURRENCY` | Moneda ISO (`MXN`, `USD`, `COP`, `EUR`…). |
 | `BUSINESS_DESCRIPTION` | A qué se dedica: arma el saludo y las instrucciones iniciales del agente. |
 
+Para configurar más a fondo (agente con sus instrucciones, conocimiento, etapas
+del pipeline, campos, servicios, respuestas rápidas, zona horaria y horario de
+la agenda), crea `config/instancia.json` en el repo del cliente: ver
+[config/README.md](config/README.md). El `.env` gana en lo que comparten.
+
 `BRAND_*` se aplica **una sola vez**, al primer arranque. Después todo se cambia
 en **Ajustes → Marca** y el `.env` ya no lo pisa. Igual con el perfil del
 agente: solo se llena si está vacío.

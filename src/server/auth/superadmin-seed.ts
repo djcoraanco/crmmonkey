@@ -4,6 +4,7 @@ import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/db/ids";
 import { isValidHex } from "@/lib/branding";
 import { isCurrency, type Currency } from "@/lib/money";
+import type { ConfigInstancia } from "@/server/instancia/config";
 
 /**
  * Seed automático e idempotente del Administrador (marca blanca).
@@ -44,10 +45,12 @@ export const ETAPAS_BASE: EtapaSemilla[] = [
 
 export type PerfilSemilla = {
   name: string;
-  tone: string;
-  greeting: string;
-  instructions: string;
-  escalationRules: string;
+  tone: string | null;
+  greeting: string | null;
+  instructions: string | null;
+  escalationRules: string | null;
+  /** Horas para que la IA vuelva sola a una conversación en pausa; null = nunca. */
+  reactivateAfterHours: number | null;
 };
 
 /** Perfil inicial del agente para el negocio de la instancia. Pura. */
@@ -68,6 +71,7 @@ export function perfilBase(orgName: string, negocio: string | null): PerfilSemil
     ].join("\n"),
     escalationRules:
       "Pasa la conversación a un asesor humano cuando: el cliente lo pida; requiera una cotización personalizada y prefiera hablar con alguien; haya una queja, un pedido urgente o un tema de pagos/facturación.",
+    reactivateAfterHours: 24,
   };
 }
 
@@ -82,6 +86,9 @@ export type ConfigSuperadmin = {
   /** A qué se dedica el negocio (para el saludo y las instrucciones del agente). */
   negocio?: string | null;
   marca?: MarcaSemilla | null;
+  /** Del archivo de la instancia: etapas y perfil del agente propios. */
+  etapas?: EtapaSemilla[];
+  perfil?: PerfilSemilla;
 };
 
 /** Lee la marca inicial del entorno; valores inválidos se ignoran. Pura. */
@@ -96,14 +103,24 @@ export function leerMarcaInicial(env: Record<string, string | undefined>): Marca
   return Object.keys(marca).length ? marca : null;
 }
 
-/** Lee y valida la configuración. null = no configurado (el seed se omite). Pura. */
+/**
+ * Lee y valida la configuración. null = no configurado (el seed se omite).
+ * El entorno gana sobre el archivo de la instancia en lo que comparten
+ * (nombre de la organización, giro, marca). Pura.
+ */
 export function leerConfigSuperadmin(
-  env: Record<string, string | undefined>
+  env: Record<string, string | undefined>,
+  instancia: ConfigInstancia | null = null
 ): { ok: true; config: ConfigSuperadmin } | { ok: false; motivo: string } {
   const email = env.SUPERADMIN_EMAIL?.trim().toLowerCase() ?? "";
   const password = env.SUPERADMIN_PASSWORD ?? "";
   const name = env.SUPERADMIN_NAME?.trim() || "Administrador";
-  const orgName = env.SUPERADMIN_ORG_NAME?.trim() || env.BRAND_NAME?.trim() || "Mi negocio";
+  const orgName =
+    env.SUPERADMIN_ORG_NAME?.trim() ||
+    instancia?.organizacion ||
+    env.BRAND_NAME?.trim() ||
+    instancia?.marca?.name ||
+    "Mi negocio";
   if (!email && !password) return { ok: false, motivo: "sin SUPERADMIN_EMAIL ni SUPERADMIN_PASSWORD: se omite" };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.startsWith("reemplaza")) {
     return { ok: false, motivo: "SUPERADMIN_EMAIL no es un correo válido" };
@@ -111,8 +128,22 @@ export function leerConfigSuperadmin(
   if (password.length < 8 || password.startsWith("REEMPLAZA")) {
     return { ok: false, motivo: "SUPERADMIN_PASSWORD debe tener al menos 8 caracteres" };
   }
-  const negocio = env.BUSINESS_DESCRIPTION?.trim() || null;
-  return { ok: true, config: { email, password, name, orgName, negocio, marca: leerMarcaInicial(env) } };
+  const negocio = env.BUSINESS_DESCRIPTION?.trim() || instancia?.negocio || null;
+  const marcaEnv = leerMarcaInicial(env);
+  const marca = instancia?.marca || marcaEnv ? { ...instancia?.marca, ...marcaEnv } : null;
+  return {
+    ok: true,
+    config: {
+      email,
+      password,
+      name,
+      orgName,
+      negocio,
+      marca,
+      ...(instancia?.etapas ? { etapas: instancia.etapas } : {}),
+      ...(instancia?.agente ? { perfil: instancia.agente } : {}),
+    },
+  };
 }
 
 export type Hasher = {
@@ -212,19 +243,19 @@ export async function sembrarSuperadmin(
 
   // 5. Etapas del pipeline
   if ((await puerto.contarEtapas(org.id)) === 0) {
-    await puerto.crearEtapas(org.id, ETAPAS_BASE);
+    await puerto.crearEtapas(org.id, config.etapas ?? ETAPAS_BASE);
     r.etapas = "creadas";
   } else {
     r.etapas = "existentes";
   }
 
   // 6. Perfil del agente
-  const base = perfilBase(config.orgName, config.negocio ?? null);
+  const base = config.perfil ?? perfilBase(config.orgName, config.negocio ?? null);
   const perfil = await puerto.perfil(org.id);
   if (!perfil) {
     await puerto.crearPerfil(org.id, base);
     r.perfil = "creado";
-  } else if (!perfil.instructions?.trim()) {
+  } else if (!perfil.instructions?.trim() && base.instructions) {
     await puerto.completarPerfil(perfil.id, base.instructions);
     r.perfil = "completado";
   } else {
@@ -343,7 +374,6 @@ export function puertoDrizzle(db: Db): PuertoSemilla {
         id: newId("agentProfile"),
         organizationId: orgId,
         ...perfil,
-        reactivateAfterHours: 24,
       });
     },
     async completarPerfil(perfilId, instructions) {

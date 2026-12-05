@@ -1,0 +1,195 @@
+import { count, eq } from "drizzle-orm";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import * as schema from "@/lib/db/schema";
+import { newId } from "@/lib/db/ids";
+import { llaveServicio, type ServicioSemilla } from "@/lib/services";
+import type { AgendaSemilla, CampoSemilla, ConfigInstancia, EntradaKb } from "./config";
+
+/**
+ * Marca blanca — Aplica lo del archivo de la instancia que no es del
+ * superadmin: conocimiento, campos personalizados, servicios, respuestas
+ * rápidas y agenda (zona horaria y horario).
+ *
+ * Solo llena lo que falta, nunca pisa:
+ *  - conocimiento: si la organización no tiene ninguna entrada;
+ *  - campos: los que falten por clave;
+ *  - servicios: los que falten por categoría + nombre;
+ *  - respuestas rápidas: las que falten por atajo;
+ *  - agenda: si nunca se guardó (después manda Ajustes → Agenda).
+ *
+ * Re-ejecutable en cada arranque. El núcleo opera sobre un puerto para
+ * probarlo sin base.
+ */
+
+export interface PuertoInstancia {
+  contarKb(orgId: string): Promise<number>;
+  crearKb(orgId: string, entradas: EntradaKb[]): Promise<void>;
+  clavesDeCampos(orgId: string): Promise<string[]>;
+  crearCampos(orgId: string, campos: (CampoSemilla & { position: number })[]): Promise<void>;
+  servicios(orgId: string): Promise<{ category: string; name: string }[]>;
+  crearServicios(orgId: string, servicios: (ServicioSemilla & { currency: string; position: number })[]): Promise<void>;
+  atajos(orgId: string): Promise<string[]>;
+  crearRespuestas(orgId: string, respuestas: { atajo: string; texto: string }[]): Promise<void>;
+  tieneAgenda(orgId: string): Promise<boolean>;
+  crearAgenda(orgId: string, agenda: AgendaSemilla): Promise<void>;
+}
+
+export type ResultadoInstancia = {
+  conocimiento: number | "existente";
+  campos: number;
+  servicios: number;
+  respuestasRapidas: number;
+  agenda: "creada" | "existente" | "omitida";
+};
+
+export async function sembrarInstancia(
+  puerto: PuertoInstancia,
+  orgId: string,
+  cfg: ConfigInstancia,
+  monedaPorDefecto: string
+): Promise<ResultadoInstancia> {
+  const r = {} as ResultadoInstancia;
+
+  if (cfg.conocimiento.length === 0) {
+    r.conocimiento = 0;
+  } else if ((await puerto.contarKb(orgId)) > 0) {
+    r.conocimiento = "existente";
+  } else {
+    await puerto.crearKb(orgId, cfg.conocimiento);
+    r.conocimiento = cfg.conocimiento.length;
+  }
+
+  const claves = new Set(await puerto.clavesDeCampos(orgId));
+  const camposNuevos = cfg.campos
+    .map((c, position) => ({ ...c, position }))
+    .filter((c) => !claves.has(c.key));
+  if (camposNuevos.length) await puerto.crearCampos(orgId, camposNuevos);
+  r.campos = camposNuevos.length;
+
+  const actuales = await puerto.servicios(orgId);
+  const ya = new Set(actuales.map(llaveServicio));
+  const serviciosNuevos = cfg.servicios
+    .filter((s) => !ya.has(llaveServicio(s)))
+    .map((s, i) => ({ ...s, currency: s.currency ?? monedaPorDefecto, position: actuales.length + i }));
+  if (serviciosNuevos.length) await puerto.crearServicios(orgId, serviciosNuevos);
+  r.servicios = serviciosNuevos.length;
+
+  const atajos = new Set(await puerto.atajos(orgId));
+  const respuestasNuevas = cfg.respuestasRapidas.filter((q) => !atajos.has(q.atajo));
+  if (respuestasNuevas.length) await puerto.crearRespuestas(orgId, respuestasNuevas);
+  r.respuestasRapidas = respuestasNuevas.length;
+
+  if (!cfg.agenda) {
+    r.agenda = "omitida";
+  } else if (await puerto.tieneAgenda(orgId)) {
+    r.agenda = "existente";
+  } else {
+    await puerto.crearAgenda(orgId, cfg.agenda);
+    r.agenda = "creada";
+  }
+  return r;
+}
+
+/* ---------------- Implementación con Drizzle ---------------- */
+
+type Db = PostgresJsDatabase<typeof schema>;
+
+/** L-V 09:00-18:00: el mismo horario por defecto de la agenda. */
+const HORARIO_POR_DEFECTO = {
+  mon: [{ start: "09:00", end: "18:00" }],
+  tue: [{ start: "09:00", end: "18:00" }],
+  wed: [{ start: "09:00", end: "18:00" }],
+  thu: [{ start: "09:00", end: "18:00" }],
+  fri: [{ start: "09:00", end: "18:00" }],
+};
+
+export function puertoInstanciaDrizzle(db: Db): PuertoInstancia {
+  return {
+    async contarKb(orgId) {
+      const [c] = await db.select({ n: count() }).from(schema.kbEntry).where(eq(schema.kbEntry.organizationId, orgId));
+      return c?.n ?? 0;
+    },
+    async crearKb(orgId, entradas) {
+      await db.insert(schema.kbEntry).values(
+        entradas.map((e) => ({ id: newId("kbEntry"), organizationId: orgId, ...e }))
+      );
+    },
+    async clavesDeCampos(orgId) {
+      const filas = await db
+        .select({ key: schema.customField.key })
+        .from(schema.customField)
+        .where(eq(schema.customField.organizationId, orgId));
+      return filas.map((f) => f.key);
+    },
+    async crearCampos(orgId, campos) {
+      await db.insert(schema.customField).values(
+        campos.map((c) => ({
+          id: newId("customField"),
+          organizationId: orgId,
+          targetEntity: "contact" as const,
+          key: c.key,
+          label: c.label,
+          fieldType: c.fieldType,
+          options: c.options,
+          required: c.required,
+          position: c.position,
+        }))
+      );
+    },
+    async servicios(orgId) {
+      return db
+        .select({ category: schema.serviceItem.category, name: schema.serviceItem.name })
+        .from(schema.serviceItem)
+        .where(eq(schema.serviceItem.organizationId, orgId));
+    },
+    async crearServicios(orgId, servicios) {
+      await db.insert(schema.serviceItem).values(
+        servicios.map((s) => ({
+          id: newId("serviceItem"),
+          organizationId: orgId,
+          category: s.category,
+          name: s.name,
+          description: s.description ?? null,
+          specifications: s.specifications ?? null,
+          pricingType: s.pricingType,
+          priceCents: s.pricingType === "quote_required" ? null : (s.priceCents ?? null),
+          currency: s.currency,
+          unitLabel: s.unitLabel ?? null,
+          deliveryTime: s.deliveryTime ?? null,
+          isActive: true,
+          position: s.position,
+        }))
+      );
+    },
+    async atajos(orgId) {
+      const filas = await db
+        .select({ atajo: schema.quickReply.atajo })
+        .from(schema.quickReply)
+        .where(eq(schema.quickReply.organizationId, orgId));
+      return filas.map((f) => f.atajo);
+    },
+    async crearRespuestas(orgId, respuestas) {
+      await db.insert(schema.quickReply).values(
+        respuestas.map((q) => ({ id: newId("quickReply"), organizationId: orgId, atajo: q.atajo, texto: q.texto }))
+      );
+    },
+    async tieneAgenda(orgId) {
+      const [c] = await db
+        .select({ n: count() })
+        .from(schema.calendarSettings)
+        .where(eq(schema.calendarSettings.organizationId, orgId));
+      return (c?.n ?? 0) > 0;
+    },
+    async crearAgenda(orgId, a) {
+      await db.insert(schema.calendarSettings).values({
+        id: newId("calendarSettings"),
+        organizationId: orgId,
+        weeklyHours: a.weeklyHours ?? HORARIO_POR_DEFECTO,
+        ...(a.slotMinutes ? { slotMinutes: a.slotMinutes } : {}),
+        ...(a.minNoticeHours !== undefined ? { minNoticeHours: a.minNoticeHours } : {}),
+        ...(a.maxDaysAhead ? { maxDaysAhead: a.maxDaysAhead } : {}),
+        ...(a.timezone ? { timezone: a.timezone } : {}),
+      });
+    },
+  };
+}

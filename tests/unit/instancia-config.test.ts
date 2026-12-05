@@ -1,0 +1,167 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { leerConfigInstancia, type ConfigInstancia } from "@/server/instancia/config";
+import { sembrarInstancia, type PuertoInstancia } from "@/server/instancia/semilla";
+import { leerConfigSuperadmin } from "@/server/auth/superadmin-seed";
+
+/**
+ * Marca blanca — el archivo de la instancia: se valida entero, resuelve sus
+ * archivos y la semilla solo llena lo que falta.
+ */
+
+const RAIZ = path.resolve(import.meta.dirname, "..", "..");
+const sinArchivos = () => null;
+
+function ok(json: unknown, leer: (r: string) => string | null = sinArchivos): ConfigInstancia {
+  const r = leerConfigInstancia(json, leer);
+  if (!r.ok) throw new Error(r.errores.join("; "));
+  return r.config;
+}
+
+describe("leerConfigInstancia", () => {
+  it("un objeto vacío es válido y no crea nada", () => {
+    const c = ok({});
+    expect(c.conocimiento).toEqual([]);
+    expect(c.agente).toBeUndefined();
+    expect(c.agenda).toBeUndefined();
+  });
+
+  it("el ejemplo del repo es válido", () => {
+    const dir = path.join(RAIZ, "config");
+    const json = JSON.parse(readFileSync(path.join(dir, "instancia.example.json"), "utf8"));
+    const c = ok(json, (rel) => readFileSync(path.join(dir, rel), "utf8"));
+    expect(c.agente?.instructions).toContain("Instrucciones del agente");
+    expect(c.etapas?.[0]).toEqual({ name: "Nuevo", kind: "open", capiEvent: "Lead" });
+  });
+
+  it("resuelve las instrucciones y el conocimiento desde archivos", () => {
+    const archivos: Record<string, string> = { "a.md": "Instrucciones\r\nlargas", "kb.md": "Escenario 1" };
+    const c = ok(
+      {
+        agente: { nombre: "Coach", instruccionesArchivo: "a.md" },
+        conocimiento: [{ archivo: "kb.md" }, { pregunta: "Dónde?", respuesta: "Aquí" }],
+      },
+      (r) => archivos[r] ?? null
+    );
+    expect(c.agente?.instructions).toBe("Instrucciones\nlargas");
+    expect(c.agente?.reactivateAfterHours).toBe(24);
+    expect(c.conocimiento.map((e) => e.kind)).toEqual(["block", "qa"]);
+  });
+
+  it("un archivo que falta, un evento de Meta desconocido o una lista sin opciones son errores", () => {
+    const r = leerConfigInstancia(
+      {
+        agente: { nombre: "X", instruccionesArchivo: "no-existe.md" },
+        campos: [{ etiqueta: "Nivel", tipo: "select" }],
+      },
+      sinArchivos
+    );
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.errores.join(" ")).toMatch(/no-existe\.md/);
+    expect(!r.ok && r.errores.join(" ")).toMatch(/necesita opciones/);
+    expect(leerConfigInstancia({ etapas: [{ nombre: "A", eventoMeta: "Otro" }] }, sinArchivos).ok).toBe(false);
+    expect(leerConfigInstancia({ desconocida: 1 }, sinArchivos).ok).toBe(false);
+  });
+
+  it("montos en unidades → centavos; claves de campo normalizadas; atajos normalizados", () => {
+    const c = ok({
+      servicios: [
+        { categoria: "Coaching", nombre: "Evaluación", precio: { tipo: "fixed", monto: 50, moneda: "usd" } },
+        { categoria: "Coaching", nombre: "Plan", precio: { tipo: "quote_required" } },
+      ],
+      campos: [{ etiqueta: "Horario preferido", tipo: "text" }],
+      respuestasRapidas: [{ atajo: "/Ubicación", texto: "Aquí" }],
+    });
+    expect(c.servicios[0]).toMatchObject({ priceCents: 5000, currency: "USD", pricingType: "fixed" });
+    expect(c.servicios[1]?.priceCents).toBeNull();
+    expect(c.campos[0]?.key).toBe("horario_preferido");
+    expect(c.respuestasRapidas[0]?.atajo).toBe("ubicacion");
+  });
+
+  it("valida la zona horaria y el horario", () => {
+    expect(leerConfigInstancia({ zonaHoraria: "Marte/Olympus" }, sinArchivos).ok).toBe(false);
+    expect(leerConfigInstancia({ agenda: { horario: { mon: [{ start: "18:00", end: "09:00" }] } } }, sinArchivos).ok).toBe(
+      false
+    );
+    expect(ok({ zonaHoraria: "America/Santo_Domingo" }).agenda?.timezone).toBe("America/Santo_Domingo");
+  });
+});
+
+describe("leerConfigSuperadmin con la instancia", () => {
+  const base = { SUPERADMIN_EMAIL: "a@b.co", SUPERADMIN_PASSWORD: "12345678" };
+  const inst = ok({
+    organizacion: "Marcial RD",
+    negocio: "entrenamiento personalizado",
+    marca: { nombre: "Marcial RD", moneda: "DOP" },
+    agente: { nombre: "Asistente", instrucciones: "Agenda evaluaciones" },
+    etapas: [{ nombre: "Nuevo", eventoMeta: "Lead" }],
+  });
+
+  it("toma organización, giro, marca, etapas y perfil del archivo", () => {
+    const r = leerConfigSuperadmin(base, inst);
+    expect(r.ok && r.config.orgName).toBe("Marcial RD");
+    expect(r.ok && r.config.negocio).toBe("entrenamiento personalizado");
+    expect(r.ok && r.config.marca).toEqual({ name: "Marcial RD", currency: "DOP" });
+    expect(r.ok && r.config.etapas?.[0]?.name).toBe("Nuevo");
+    expect(r.ok && r.config.perfil?.instructions).toBe("Agenda evaluaciones");
+  });
+
+  it("el entorno gana sobre el archivo", () => {
+    const r = leerConfigSuperadmin({ ...base, SUPERADMIN_ORG_NAME: "Otro", BRAND_CURRENCY: "USD" }, inst);
+    expect(r.ok && r.config.orgName).toBe("Otro");
+    expect(r.ok && r.config.marca?.currency).toBe("USD");
+    expect(r.ok && r.config.marca?.name).toBe("Marcial RD");
+  });
+});
+
+function puertoEnMemoria() {
+  const s = {
+    kb: [] as unknown[],
+    campos: [] as string[],
+    servicios: [] as { category: string; name: string; currency: string }[],
+    atajos: [] as string[],
+    agenda: null as unknown,
+  };
+  const puerto: PuertoInstancia = {
+    contarKb: async () => s.kb.length,
+    crearKb: async (_o, e) => void s.kb.push(...e),
+    clavesDeCampos: async () => s.campos,
+    crearCampos: async (_o, c) => void s.campos.push(...c.map((x) => x.key)),
+    servicios: async () => s.servicios,
+    crearServicios: async (_o, sv) => void s.servicios.push(...sv),
+    atajos: async () => s.atajos,
+    crearRespuestas: async (_o, q) => void s.atajos.push(...q.map((x) => x.atajo)),
+    tieneAgenda: async () => s.agenda !== null,
+    crearAgenda: async (_o, a) => {
+      s.agenda = a;
+    },
+  };
+  return { puerto, s };
+}
+
+describe("sembrarInstancia", () => {
+  const cfg = ok({
+    zonaHoraria: "America/Santo_Domingo",
+    conocimiento: [{ bloque: "Ubicación" }],
+    campos: [{ etiqueta: "Objetivo", tipo: "text" }],
+    servicios: [{ categoria: "C", nombre: "Evaluación", precio: { tipo: "fixed", monto: 50, moneda: "USD" } }, { categoria: "C", nombre: "Plan", precio: { tipo: "from", monto: 10000 } }],
+    respuestasRapidas: [{ atajo: "ubicacion", texto: "Aquí" }],
+  });
+
+  it("la primera vez crea todo, con la moneda por defecto donde no se dijo", async () => {
+    const { puerto, s } = puertoEnMemoria();
+    const r = await sembrarInstancia(puerto, "org_1", cfg, "DOP");
+    expect(r).toEqual({ conocimiento: 1, campos: 1, servicios: 2, respuestasRapidas: 1, agenda: "creada" });
+    expect(s.servicios.map((x) => x.currency)).toEqual(["USD", "DOP"]);
+    expect(s.agenda).toMatchObject({ timezone: "America/Santo_Domingo" });
+  });
+
+  it("re-ejecutarla no duplica ni pisa nada", async () => {
+    const { puerto, s } = puertoEnMemoria();
+    await sembrarInstancia(puerto, "org_1", cfg, "DOP");
+    const r = await sembrarInstancia(puerto, "org_1", cfg, "DOP");
+    expect(r).toEqual({ conocimiento: "existente", campos: 0, servicios: 0, respuestasRapidas: 0, agenda: "existente" });
+    expect([s.kb.length, s.campos.length, s.servicios.length, s.atajos.length]).toEqual([1, 1, 2, 1]);
+  });
+});

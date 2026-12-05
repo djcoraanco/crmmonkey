@@ -1,0 +1,42 @@
+{
+  "organizacion": "Mi negocio",
+  "negocio": "lo que hace el negocio, en una frase",
+  "marca": { "nombre": "Mi CRM", "acento": "#009c98", "moneda": "MXN" },
+  "zonaHoraria": "America/Mexico_City",
+  "agenda": {
+    "horario": {
+      "mon": [{ "start": "09:00", "end": "18:00" }],
+      "tue": [{ "start": "09:00", "end": "18:00" }],
+      "wed": [{ "start": "09:00", "end": "18:00" }],
+      "thu": [{ "start": "09:00", "end": "18:00" }],
+      "fri": [{ "start": "09:00", "end": "18:00" }]
+    },
+    "duracionMinutos": 30
+  },
+  "agente": {
+    "nombre": "Asistente",
+    "tono": "Cálido, claro y breve.",
+    "saludo": "Hola, en qué le puedo ayudar?",
+    "instruccionesArchivo": "agente.example.md",
+    "reglasDeEscalado": "Pasa la conversación a una persona si el cliente lo pide o pregunta algo que no está en el conocimiento."
+  },
+  "etapas": [
+    { "nombre": "Nuevo", "tipo": "open", "eventoMeta": "Lead" },
+    { "nombre": "En conversación", "tipo": "open" },
+    { "nombre": "Cita agendada", "tipo": "open", "eventoMeta": "Schedule" },
+    { "nombre": "Cliente", "tipo": "won", "eventoMeta": "Purchase" },
+    { "nombre": "Perdido", "tipo": "lost" }
+  ],
+  "conocimiento": [
+    { "pregunta": "Dónde están ubicados?", "respuesta": "Dirección del negocio." }
+  ],
+  "campos": [
+    { "etiqueta": "Interés", "tipo": "select", "opciones": ["Opción A", "Opción B"] }
+  ],
+  "servicios": [
+    { "categoria": "General", "nombre": "Servicio de ejemplo", "precio": { "tipo": "from", "monto": 1000 } }
+  ],
+  "respuestasRapidas": [
+    { "atajo": "ubicacion", "texto": "Estamos en ..." }
+  ]
+}
