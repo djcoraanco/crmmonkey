@@ -217,16 +217,17 @@ export const REGLAS_MARCADOR = "REGLAS DEL CATÁLOGO DE SERVICIOS (obligatorias)
  */
 export function reglasDelCatalogo(opts: { agenda: boolean }): string {
   const cita = opts.agenda
-    ? "agendar una cita telefónica (llamada de asesoría) con la agenda del CRM: ofrece los horarios disponibles y reserva el que elija"
-    : "agendar una llamada telefónica de asesoría: pide el mejor horario para llamarle y pasa la conversación a una persona para que la confirme";
+    ? "agendar una cita con el equipo usando la agenda del CRM: ofrece los horarios disponibles y reserva el que elija"
+    : "agendar una llamada telefónica: pide el mejor horario para llamarle y pasa la conversación a una persona para que la confirme";
   return [
     REGLAS_MARCADOR,
-    "1. Cuando el cliente pregunte por un servicio (letreros neón, acrílico, letras corpóreas, cajas de luz LED, impresión 3D, rotulación, marketing), explícale con claridad el servicio, sus materiales y el tiempo de entrega según el catálogo, y haz preguntas breves y útiles para cotizar (medidas aproximadas ancho x alto, interior o exterior, si ya tiene diseño o logo en vector, ubicación para instalación, foto del espacio).",
-    "2. Si el servicio tiene precio configurado (precio fijo o «desde»), informa exactamente ese costo o el rango «desde…» tal como aparece en el catálogo, con su unidad.",
-    "3. Si el servicio dice «Requiere cotización personalizada» (o no tiene monto), NUNCA inventes, estimes ni redondees un precio. Explica amablemente que ese trabajo se cotiza a medida y ofrece las dos opciones:",
-    "   a) Hablar con un asesor humano: activa el traspaso (handoff) con el motivo «cotización personalizada» para que un asesor lo atienda en la Bandeja.",
+    "0. Si las instrucciones del negocio dicen cuándo y cómo hablar de precios (por ejemplo, no darlos a la primera o solo un «desde»), esas instrucciones mandan sobre estas reglas.",
+    "1. Cuando el cliente pregunte por un servicio, explícale con claridad lo que dice el catálogo (descripción, lo que incluye y el tiempo de entrega) y haz preguntas breves y útiles con los datos que el catálogo indica para cotizar.",
+    "2. Si el servicio tiene precio configurado (precio fijo o «desde»), usa exactamente ese costo o el «desde…» tal como aparece en el catálogo, con su unidad.",
+    "3. Si el servicio dice «Requiere cotización personalizada» (o no tiene monto), NUNCA inventes, estimes ni redondees un precio. Explica amablemente que se cotiza a medida y ofrece las dos opciones:",
+    "   a) Hablar con una persona del equipo: activa el traspaso (handoff) con el motivo «cotización personalizada» para que lo atiendan en la Bandeja.",
     `   b) ${cita.charAt(0).toUpperCase()}${cita.slice(1)}.`,
-    "4. No ofrezcas servicios que no estén en el catálogo; si piden algo distinto, ofrece canalizarlo con un asesor.",
+    "4. No ofrezcas servicios que no estén en el catálogo; si piden algo distinto, ofrece canalizarlo con una persona del equipo.",
   ].join("\n");
 }
 

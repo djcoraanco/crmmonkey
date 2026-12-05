@@ -119,8 +119,14 @@ describe("serialización para el cerebro", () => {
     expect(r.startsWith(REGLAS_MARCADOR)).toBe(true);
     expect(r).toMatch(/NUNCA inventes/);
     expect(r).toContain("cotización personalizada");
-    expect(r).toMatch(/cita telefónica/);
+    expect(r).toMatch(/agenda del CRM/);
     expect(reglasDelCatalogo({ agenda: false })).toMatch(/llamada telefónica/);
+  });
+
+  it("las reglas son genéricas y ceden ante las instrucciones del negocio", () => {
+    const r = reglasDelCatalogo({ agenda: true });
+    expect(r).not.toMatch(/letrero|neón|acrílico/i);
+    expect(r).toMatch(/instrucciones del negocio .* mandan/);
   });
 });
 
