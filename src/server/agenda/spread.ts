@@ -103,7 +103,7 @@ export type ConsultaDeHuecos = {
 };
 
 /** Cuántas horas de UN día se entregan, como mucho, al preguntar por ese día. */
-export const HUECOS_POR_FECHA = 24;
+export const HUECOS_POR_FECHA = 64;
 
 /**
  * PURA: si un día trae más huecos que el tope, elige `tope` repartidos a lo

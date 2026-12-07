@@ -32,6 +32,7 @@ type Settings = {
   weeklyHours: WeeklyHours;
   slotMinutes: number;
   bufferMinutes: number;
+  startEveryMinutes: number | null;
   minNoticeHours: number;
   maxDaysAhead: number;
   timezone: string;
@@ -137,6 +138,7 @@ export function AgendaClient() {
         weeklyHours: settings.weeklyHours,
         slotMinutes: settings.slotMinutes,
         bufferMinutes: settings.bufferMinutes,
+        startEveryMinutes: settings.startEveryMinutes,
         minNoticeHours: settings.minNoticeHours,
         maxDaysAhead: settings.maxDaysAhead,
         timezone: settings.timezone.trim(),
@@ -263,6 +265,25 @@ export function AgendaClient() {
               value={settings.bufferMinutes}
               onChange={(e) => patch({ bufferMinutes: Number(e.target.value) })}
             />
+          </div>
+          <div className="col-span-2 space-y-1.5">
+            <Label htmlFor="start-every">Las citas pueden empezar cada (min)</Label>
+            <Input
+              id="start-every"
+              type="number"
+              min={5}
+              max={240}
+              placeholder="Al terminar la anterior"
+              value={settings.startEveryMinutes ?? ""}
+              onChange={(e) =>
+                patch({ startEveryMinutes: e.target.value === "" ? null : Number(e.target.value) })
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              Vacío: una cita empieza cuando termina la anterior. Con 15, por ejemplo, una cita de 30
+              min puede empezar a las 9:00, 9:15, 9:30…; lo que se cruza con una cita ya agendada deja
+              de ofrecerse.
+            </p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="notice">Aviso mínimo (horas)</Label>

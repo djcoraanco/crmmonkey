@@ -182,16 +182,16 @@ describe("repartidos a lo largo del día cuando no caben", () => {
     expect(aLoLargoDelDia([1, 2, 3], 0)).toEqual([]);
   });
 
-  it("un día de 48 turnos no se queda en la mañana", () => {
+  it("un día de 72 turnos (más que el tope) no se queda en la mañana", () => {
     const s = ajustes({
-      slotMinutes: 15,
+      slotMinutes: 10,
       weeklyHours: { tue: [{ start: "08:00", end: "20:00" }] },
     });
     const { slots, query } = porFecha(s, "2026-09-22");
     expect(query.status).toBe("available");
     expect(slots).toHaveLength(HUECOS_POR_FECHA);
     expect(slots[0]!.time).toBe("08:00");
-    expect(slots[slots.length - 1]!.time).toBe("19:45");
+    expect(slots[slots.length - 1]!.time).toBe("19:50");
     expect(horas(slots).filter((h) => h >= "12:00").length).toBeGreaterThan(10);
   });
 });

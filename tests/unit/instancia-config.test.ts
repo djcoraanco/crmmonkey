@@ -151,6 +151,9 @@ function puertoEnMemoria() {
     crearAgenda: async (_o, a) => {
       s.agenda = a;
     },
+    reemplazarAgenda: async (_o, a) => {
+      s.agenda = a;
+    },
   };
   return { puerto, s };
 }
@@ -220,6 +223,7 @@ describe("sembrarInstancia", () => {
     expect(s.instrucciones).toBe("v2");
     expect(s.tono).toBe("cercano");
     expect(s.kb).toEqual(cfg.conocimiento);
+    expect(r.agenda).toBe("creada");
 
     // El siguiente arranque con la misma revisión ya no toca nada.
     s.instrucciones = "editado en la app";

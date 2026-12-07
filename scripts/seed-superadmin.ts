@@ -104,7 +104,7 @@ try {
       console.log(
         `[seed-instancia] conocimiento ${ri.conocimiento}, campos +${ri.campos}, servicios +${ri.servicios}, ` +
           `respuestas rápidas +${ri.respuestasRapidas}, agenda ${ri.agenda}` +
-          (ri.revision ? `, revisión ${ri.revision} aplicada (agente y conocimiento reemplazados)` : "")
+          (ri.revision ? `, revisión ${ri.revision} aplicada (agente, conocimiento y agenda reemplazados)` : "")
       );
     }
   }

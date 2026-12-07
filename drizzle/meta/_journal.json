@@ -239,6 +239,13 @@
       "when": 1796406172977,
       "tag": "0033_servicios_campos",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796678931999,
+      "tag": "0034_citas_cada_n_minutos",
+      "breakpoints": true
     }
   ]
 }

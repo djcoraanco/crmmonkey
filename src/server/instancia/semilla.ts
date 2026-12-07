@@ -18,8 +18,9 @@ import type { AgendaSemilla, CampoSemilla, ConfigInstancia, EntradaKb } from "./
  *  - agenda: si nunca se guardó (después manda Ajustes → Agenda).
  *
  * Al subir `revision` en el archivo, el siguiente arranque REEMPLAZA una
- * vez el agente (nombre, tono, saludo, instrucciones, escalado) y todo el
- * conocimiento con los del archivo: así un cambio del prompt llega con solo desplegar.
+ * vez el agente (nombre, tono, saludo, instrucciones, escalado), todo el
+ * conocimiento y la agenda (horario, duración, inicio, aviso, días) con los
+ * del archivo: así un cambio del prompt llega con solo desplegar.
  *
  * Y cada cosa se siembra UNA sola vez: lo sembrado queda anotado en
  * `organization.metadata.instancia`, así que lo que el dueño borre o
@@ -56,6 +57,8 @@ export interface PuertoInstancia {
   atajos(orgId: string): Promise<string[]>;
   crearRespuestas(orgId: string, respuestas: { atajo: string; texto: string }[]): Promise<void>;
   tieneAgenda(orgId: string): Promise<boolean>;
+  /** Pone la agenda del archivo (crea la fila si no existe). */
+  reemplazarAgenda(orgId: string, agenda: AgendaSemilla): Promise<void>;
   crearAgenda(orgId: string, agenda: AgendaSemilla): Promise<void>;
 }
 
@@ -127,6 +130,9 @@ export async function sembrarInstancia(
 
   if (!cfg.agenda) {
     r.agenda = "omitida";
+  } else if (reaplicar) {
+    await puerto.reemplazarAgenda(orgId, cfg.agenda);
+    r.agenda = "creada";
   } else if (await puerto.tieneAgenda(orgId)) {
     r.agenda = "existente";
   } else {
@@ -296,12 +302,30 @@ export function puertoInstanciaDrizzle(db: Db): PuertoInstancia {
         .where(eq(schema.calendarSettings.organizationId, orgId));
       return (c?.n ?? 0) > 0;
     },
+    async reemplazarAgenda(orgId, a) {
+      const valores = {
+        weeklyHours: a.weeklyHours ?? HORARIO_POR_DEFECTO,
+        ...(a.slotMinutes ? { slotMinutes: a.slotMinutes } : {}),
+        startEveryMinutes: a.startEveryMinutes ?? null,
+        ...(a.minNoticeHours !== undefined ? { minNoticeHours: a.minNoticeHours } : {}),
+        ...(a.maxDaysAhead ? { maxDaysAhead: a.maxDaysAhead } : {}),
+        ...(a.timezone ? { timezone: a.timezone } : {}),
+      };
+      await db
+        .insert(schema.calendarSettings)
+        .values({ id: newId("calendarSettings"), organizationId: orgId, ...valores })
+        .onConflictDoUpdate({
+          target: schema.calendarSettings.organizationId,
+          set: { ...valores, updatedAt: new Date() },
+        });
+    },
     async crearAgenda(orgId, a) {
       await db.insert(schema.calendarSettings).values({
         id: newId("calendarSettings"),
         organizationId: orgId,
         weeklyHours: a.weeklyHours ?? HORARIO_POR_DEFECTO,
         ...(a.slotMinutes ? { slotMinutes: a.slotMinutes } : {}),
+        ...(a.startEveryMinutes ? { startEveryMinutes: a.startEveryMinutes } : {}),
         ...(a.minNoticeHours !== undefined ? { minNoticeHours: a.minNoticeHours } : {}),
         ...(a.maxDaysAhead ? { maxDaysAhead: a.maxDaysAhead } : {}),
         ...(a.timezone ? { timezone: a.timezone } : {}),

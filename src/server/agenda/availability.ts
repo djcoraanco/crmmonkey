@@ -48,7 +48,8 @@ export function buildCandidateSlots(
         intervals,
         tz,
         settings.slotMinutes,
-        settings.bufferMinutes
+        settings.bufferMinutes,
+        settings.startEveryMinutes
       )
     );
   }
@@ -62,14 +63,21 @@ export function buildCandidateSlots(
 export function filterFreeSlots(
   candidates: SlotUtc[],
   busy: SlotUtc[],
-  opts: { now: Date; minNoticeHours: number; timezone: string }
+  opts: { now: Date; minNoticeHours: number; timezone: string; bufferMinutes?: number }
 ): AvailableSlot[] {
   const minStartMs = opts.now.getTime() + opts.minNoticeHours * 3_600_000;
+  // El margen rodea cada cita ocupada: con citas que empiezan cada 15 min,
+  // es lo que deja el respiro entre una y otra.
+  const margen = Math.max(0, opts.bufferMinutes ?? 0) * 60_000;
+  const ocupados = busy.map((b) => ({
+    startUtc: new Date(Date.parse(b.startUtc) - margen).toISOString(),
+    endUtc: new Date(Date.parse(b.endUtc) + margen).toISOString(),
+  }));
   return candidates
     .filter((c) => Date.parse(c.startUtc) >= minStartMs)
     .filter(
       (c) =>
-        !busy.some((b) => overlaps(c.startUtc, c.endUtc, b.startUtc, b.endUtc))
+        !ocupados.some((b) => overlaps(c.startUtc, c.endUtc, b.startUtc, b.endUtc))
     )
     .sort((a, b) => Date.parse(a.startUtc) - Date.parse(b.startUtc))
     .map((c) => ({ ...c, label: labelInTz(c.startUtc, opts.timezone) }));
@@ -107,6 +115,7 @@ export async function computeAvailability(
     now,
     minNoticeHours: settings.minNoticeHours,
     timezone: tz,
+    bufferMinutes: settings.bufferMinutes,
   });
 }
 

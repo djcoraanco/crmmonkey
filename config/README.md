@@ -10,10 +10,10 @@ Sin `instancia.json`, la instancia arranca solo con lo del `.env`.
 
 | Clave | Qué crea | Cuándo |
 |---|---|---|
-| `revision` | Al subirla (2, 3…), REEMPLAZA el agente (tono, saludo, instrucciones, escalado) y todo el conocimiento con los del archivo | Una vez por revisión nueva |
+| `revision` | Al subirla (2, 3…), REEMPLAZA el agente (tono, saludo, instrucciones, escalado), todo el conocimiento y la agenda con los del archivo | Una vez por revisión nueva |
 | `organizacion`, `negocio` | Nombre del negocio y a qué se dedica | Al crear la organización |
 | `marca` (`nombre`, `acento`, `moneda`) | Ajustes → Marca | Si nunca se guardó una marca |
-| `zonaHoraria`, `agenda` | Ajustes → Agenda (horario, duración de la cita) | Si nunca se guardó la agenda |
+| `zonaHoraria`, `agenda` | Ajustes → Agenda (`horario`, `duracionMinutos`, `inicioCadaMinutos`: cada cuánto puede empezar una cita, `avisoMinimoHoras`, `diasAdelante`) | Si nunca se guardó la agenda |
 | `agente` | Perfil del agente; `instruccionesArchivo` apunta a un `.md` | Si no hay perfil o sus instrucciones están vacías |
 | `etapas` | Columnas del Pipeline, con su evento de Meta | Si no hay ninguna etapa |
 | `conocimiento` | Base de conocimiento: `{pregunta, respuesta}`, `{bloque}` o `{archivo}` | Si no hay ninguna entrada |

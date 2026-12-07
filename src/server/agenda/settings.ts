@@ -36,6 +36,8 @@ export type CalendarSettings = {
   weeklyHours: WeeklyHours;
   slotMinutes: number;
   bufferMinutes: number;
+  /** Cada cuántos minutos puede empezar una cita; null ⇒ al terminar la anterior. */
+  startEveryMinutes: number | null;
   minNoticeHours: number;
   maxDaysAhead: number;
   timezone: string;
@@ -50,6 +52,7 @@ export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
   weeklyHours: DEFAULT_WEEKLY_HOURS,
   slotMinutes: 30,
   bufferMinutes: 0,
+  startEveryMinutes: null,
   minNoticeHours: 2,
   maxDaysAhead: 7,
   timezone: DEFAULT_TIMEZONE,
@@ -60,6 +63,7 @@ export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
 export const LIMITS = {
   slotMinutes: { min: 10, max: 240 },
   bufferMinutes: { min: 0, max: 120 },
+  startEveryMinutes: { min: 5, max: 240 },
   minNoticeHours: { min: 0, max: 72 },
   maxDaysAhead: { min: 1, max: 60 },
 } as const;
@@ -82,6 +86,7 @@ export async function getSettings(
     weeklyHours: normalizeWeeklyHours(row.weeklyHours as WeeklyHours),
     slotMinutes: row.slotMinutes,
     bufferMinutes: row.bufferMinutes,
+    startEveryMinutes: row.startEveryMinutes ?? null,
     minNoticeHours: row.minNoticeHours,
     maxDaysAhead: row.maxDaysAhead,
     timezone: row.timezone,
@@ -106,8 +111,10 @@ export class CalendarSettingsError extends Error {
  * comprobación que no ocurre.
  */
 export type CalendarSettingsInput = Partial<
-  Omit<CalendarSettings, "weeklyHours" | "connector">
+  Omit<CalendarSettings, "weeklyHours" | "connector" | "startEveryMinutes">
 > & {
+  /** `undefined` = no se toca; `null` = al terminar la anterior. */
+  startEveryMinutes?: number | null;
   weeklyHours?: unknown;
   connector?: string;
 };
@@ -143,6 +150,9 @@ export async function upsertSettings(
       LIMITS.bufferMinutes.min,
       LIMITS.bufferMinutes.max
     ),
+    startEveryMinutes: normalizarInicio(
+      input.startEveryMinutes !== undefined ? input.startEveryMinutes : current.startEveryMinutes
+    ),
     minNoticeHours: clampInt(
       input.minNoticeHours ?? current.minNoticeHours,
       LIMITS.minNoticeHours.min,
@@ -165,6 +175,7 @@ export async function upsertSettings(
     weeklyHours: next.weeklyHours,
     slotMinutes: next.slotMinutes,
     bufferMinutes: next.bufferMinutes,
+    startEveryMinutes: next.startEveryMinutes,
     minNoticeHours: next.minNoticeHours,
     maxDaysAhead: next.maxDaysAhead,
     timezone: next.timezone,
@@ -184,6 +195,12 @@ export async function upsertSettings(
     });
 
   return next;
+}
+
+/** null, 0 o vacío ⇒ al terminar la anterior; si no, recortado a sus límites. */
+export function normalizarInicio(v: number | null | undefined): number | null {
+  if (v === null || v === undefined || !Number.isFinite(v) || v <= 0) return null;
+  return clampInt(v, LIMITS.startEveryMinutes.min, LIMITS.startEveryMinutes.max);
 }
 
 /**

@@ -1163,6 +1163,10 @@
                     "type": "number",
                     "description": "Margen entre citas"
                   },
+                  "startEveryMinutes": {
+                    "type": ["number", "null"],
+                    "description": "Cada cuántos minutos puede empezar una cita; null = al terminar la anterior"
+                  },
                   "minNoticeHours": {
                     "type": "number",
                     "description": "Anticipación mínima"

@@ -873,6 +873,12 @@ export const calendarSettings = pgTable(
     weeklyHours: jsonb("weekly_hours").notNull(),
     slotMinutes: integer("slot_minutes").notNull().default(30),
     bufferMinutes: integer("buffer_minutes").notNull().default(0),
+    /**
+     * Cada cuántos minutos puede EMPEZAR una cita (9:00, 9:15, 9:30…),
+     * aparte de cuánto dura. null ⇒ al terminar la anterior (duración +
+     * margen), como siempre. Lo que se cruza con una cita ya no se ofrece.
+     */
+    startEveryMinutes: integer("start_every_minutes"),
     minNoticeHours: integer("min_notice_hours").notNull().default(2),
     maxDaysAhead: integer("max_days_ahead").notNull().default(7),
     timezone: text("timezone").notNull().default("America/Mexico_City"),

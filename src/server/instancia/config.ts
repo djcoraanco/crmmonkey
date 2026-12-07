@@ -44,7 +44,8 @@ const esquema = z
   .object({
     /**
      * Súbela (2, 3…) para que el siguiente arranque REEMPLACE el agente
-     * (tono, saludo, instrucciones…) y todo el conocimiento con los del archivo,
+     * (tono, saludo, instrucciones…), todo el conocimiento y la agenda
+     * (horario, duración…) con los del archivo,
      * aunque ya existan. Sin subirla, la app manda (solo se llena lo que falta).
      */
     revision: z.number().int().min(1).max(100000).optional(),
@@ -72,9 +73,11 @@ const esquema = z
     agenda: z
       .object({
         horario: z.partialRecord(z.enum(DIAS), z.array(intervaloSchema).max(6)).optional(),
-        duracionMinutos: z.number().int().min(5).max(480).optional(),
+        duracionMinutos: z.number().int().min(10).max(240).optional(),
+        /** Cada cuántos minutos puede empezar una cita (9:00, 9:15…). */
+        inicioCadaMinutos: z.number().int().min(5).max(240).optional(),
         avisoMinimoHoras: z.number().int().min(0).max(168).optional(),
-        diasAdelante: z.number().int().min(1).max(90).optional(),
+        diasAdelante: z.number().int().min(1).max(60).optional(),
       })
       .optional(),
     agente: z
@@ -161,6 +164,7 @@ export type CampoSemilla = {
 export type AgendaSemilla = {
   weeklyHours?: Partial<Record<Dia, { start: string; end: string }[]>>;
   slotMinutes?: number;
+  startEveryMinutes?: number;
   minNoticeHours?: number;
   maxDaysAhead?: number;
   timezone?: string;
@@ -300,6 +304,7 @@ export function leerConfigInstancia(
       ? {
           weeklyHours: c.agenda?.horario,
           slotMinutes: c.agenda?.duracionMinutos,
+          startEveryMinutes: c.agenda?.inicioCadaMinutos,
           minNoticeHours: c.agenda?.avisoMinimoHoras,
           maxDaysAhead: c.agenda?.diasAdelante,
           timezone: c.zonaHoraria,

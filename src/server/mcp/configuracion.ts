@@ -300,6 +300,10 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
         },
         slotMinutes: { type: "number", description: "Duración de cada cita en minutos" },
         bufferMinutes: { type: "number", description: "Margen entre citas en minutos" },
+        startEveryMinutes: {
+          type: ["number", "null"],
+          description: "Cada cuántos minutos puede empezar una cita (p. ej. 15); null = al terminar la anterior",
+        },
         minNoticeHours: { type: "number", description: "Horas de anticipación mínima" },
         maxDaysAhead: { type: "number", description: "Hasta cuántos días adelante se puede agendar" },
         timezone: { type: "string", description: "Zona IANA, p. ej. America/Mexico_City" },
@@ -313,7 +317,7 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
       handler: h(calendarSettings.PUT),
       method: "PUT",
       path: "/api/v1/calendar/settings",
-      body: solo(a, ["weeklyHours", "slotMinutes", "bufferMinutes", "minNoticeHours", "maxDaysAhead", "timezone", "connector", "meetingLink"]),
+      body: solo(a, ["weeklyHours", "slotMinutes", "bufferMinutes", "startEveryMinutes", "minNoticeHours", "maxDaysAhead", "timezone", "connector", "meetingLink"]),
     }),
   },
   {

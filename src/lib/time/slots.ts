@@ -167,18 +167,24 @@ export function addDaysISO(dayISODate: string, days: number): string {
 
 /**
  * Expande los intervalos hábiles de UN día (hora de pared en tz) a slots UTC.
- * Avanza `slot + buffer` por paso y solo emite el slot si CABE completo dentro
- * del intervalo.
+ * Avanza `startEveryMinutes` por paso (o `slot + buffer` si no se dijo) y solo
+ * emite el slot si CABE completo dentro del intervalo. Con un paso menor que
+ * la duración los slots se enciman: el filtro de ocupados quita los que se
+ * cruzan con una cita.
  */
 export function expandWorkingDayToUtc(
   dayISODate: string,
   intervals: Interval[],
   tz: string,
   slotMinutes: number,
-  bufferMinutes: number
+  bufferMinutes: number,
+  startEveryMinutes?: number | null
 ): SlotUtc[] {
   const out: SlotUtc[] = [];
-  const step = slotMinutes + Math.max(0, bufferMinutes);
+  const step =
+    startEveryMinutes && startEveryMinutes > 0
+      ? startEveryMinutes
+      : slotMinutes + Math.max(0, bufferMinutes);
   if (slotMinutes <= 0 || step <= 0) return out;
 
   for (const iv of intervals) {

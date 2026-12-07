@@ -28,6 +28,7 @@ const SETTINGS: CalendarSettings = {
   },
   slotMinutes: 30,
   bufferMinutes: 0,
+  startEveryMinutes: null,
   minNoticeHours: 0,
   maxDaysAhead: 7,
   timezone: "America/Mexico_City",

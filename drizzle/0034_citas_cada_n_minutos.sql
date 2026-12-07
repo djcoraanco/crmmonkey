@@ -1,0 +1,1 @@
+ALTER TABLE "calendar_settings" ADD COLUMN "start_every_minutes" integer;

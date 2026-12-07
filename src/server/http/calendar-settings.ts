@@ -34,6 +34,7 @@ const putSchema = z.object({
   weeklyHours: z.record(z.string(), z.array(intervalSchema)).optional(),
   slotMinutes: z.number().optional(),
   bufferMinutes: z.number().optional(),
+  startEveryMinutes: z.number().nullable().optional(),
   minNoticeHours: z.number().optional(),
   maxDaysAhead: z.number().optional(),
   timezone: z.string().optional(),
