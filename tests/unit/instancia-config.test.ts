@@ -146,6 +146,12 @@ function puertoEnMemoria() {
 }
 
 describe("límite de las instrucciones", () => {
+  it("rechaza un archivo de conocimiento más largo que un bloque de la app", () => {
+    const r = leerConfigInstancia({ conocimiento: [{ archivo: "k.md" }] }, () => "y".repeat(8001));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errores.join(" ")).toContain("Divídelo");
+  });
+
   it("rechaza instrucciones más largas de lo que Ajustes → Agente deja guardar", () => {
     const largo = "x".repeat(8001);
     const r = leerConfigInstancia({ agente: { nombre: "A", instruccionesArchivo: "a.md" } }, () => largo);

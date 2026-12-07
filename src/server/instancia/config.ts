@@ -31,6 +31,8 @@ const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
  * un perfil sembrado más largo no se podría volver a guardar desde la app.
  */
 export const MAX_INSTRUCCIONES = 8000;
+/** El de un bloque de conocimiento en Ajustes → Conocimiento. */
+export const MAX_BLOQUE = 8000;
 
 const texto = (max: number) => z.string().trim().min(1).max(max);
 
@@ -95,7 +97,7 @@ const esquema = z
       .array(
         z.union([
           z.object({ pregunta: texto(500), respuesta: texto(4000) }),
-          z.object({ bloque: texto(60000) }),
+          z.object({ bloque: texto(MAX_BLOQUE) }),
           z.object({ archivo: texto(200) }),
         ])
       )
@@ -230,6 +232,11 @@ export function leerConfigInstancia(
       conocimiento.push({ kind: "block", question: null, answer: null, content: e.bloque });
     } else {
       const contenido = archivo(e.archivo, `conocimiento.${i}.archivo`);
+      if (contenido && contenido.length > MAX_BLOQUE) {
+        errores.push(
+          `conocimiento.${i}.archivo: «${e.archivo}» tiene ${contenido.length} caracteres; el máximo de un bloque es ${MAX_BLOQUE}. Divídelo en varios archivos.`
+        );
+      }
       if (contenido) conocimiento.push({ kind: "block", question: null, answer: null, content: contenido });
     }
   }
