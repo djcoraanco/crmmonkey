@@ -18,8 +18,8 @@ import type { AgendaSemilla, CampoSemilla, ConfigInstancia, EntradaKb } from "./
  *  - agenda: si nunca se guardó (después manda Ajustes → Agenda).
  *
  * Al subir `revision` en el archivo, el siguiente arranque REEMPLAZA una
- * vez las instrucciones del agente y todo el conocimiento con los del
- * archivo: así un cambio del prompt llega con solo desplegar.
+ * vez el agente (nombre, tono, saludo, instrucciones, escalado) y todo el
+ * conocimiento con los del archivo: así un cambio del prompt llega con solo desplegar.
  *
  * Y cada cosa se siembra UNA sola vez: lo sembrado queda anotado en
  * `organization.metadata.instancia`, así que lo que el dueño borre o
@@ -46,7 +46,8 @@ export interface PuertoInstancia {
   contarKb(orgId: string): Promise<number>;
   /** Borra todo el conocimiento y deja solo estas entradas (en una transacción). */
   reemplazarKb(orgId: string, entradas: EntradaKb[]): Promise<void>;
-  reemplazarInstrucciones(orgId: string, instructions: string): Promise<boolean>;
+  /** Reemplaza los textos del agente (nombre, tono, saludo, instrucciones, escalado). */
+  reemplazarAgente(orgId: string, agente: NonNullable<ConfigInstancia["agente"]>): Promise<boolean>;
   crearKb(orgId: string, entradas: EntradaKb[]): Promise<void>;
   clavesDeCampos(orgId: string): Promise<string[]>;
   crearCampos(orgId: string, campos: (CampoSemilla & { position: number })[]): Promise<void>;
@@ -86,7 +87,7 @@ export async function sembrarInstancia(
   const reaplicar = revision > (previo?.revision ?? 1);
 
   if (reaplicar) {
-    if (cfg.agente?.instructions) await puerto.reemplazarInstrucciones(orgId, cfg.agente.instructions);
+    if (cfg.agente) await puerto.reemplazarAgente(orgId, cfg.agente);
     r.revision = revision;
   }
 
@@ -208,10 +209,18 @@ export function puertoInstanciaDrizzle(db: Db): PuertoInstancia {
           .values(entradas.map((e) => ({ id: newId("kbEntry"), organizationId: orgId, ...e })));
       });
     },
-    async reemplazarInstrucciones(orgId, instructions) {
+    async reemplazarAgente(orgId, a) {
       const filas = await db
         .update(schema.agentProfile)
-        .set({ instructions, updatedAt: new Date() })
+        .set({
+          name: a.name,
+          tone: a.tone,
+          greeting: a.greeting,
+          instructions: a.instructions,
+          escalationRules: a.escalationRules,
+          reactivateAfterHours: a.reactivateAfterHours,
+          updatedAt: new Date(),
+        })
         .where(eq(schema.agentProfile.organizationId, orgId))
         .returning({ id: schema.agentProfile.id });
       return filas.length > 0;

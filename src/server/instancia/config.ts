@@ -43,8 +43,8 @@ const intervaloSchema = z
 const esquema = z
   .object({
     /**
-     * Súbela (2, 3…) para que el siguiente arranque REEMPLACE las
-     * instrucciones del agente y todo el conocimiento con los del archivo,
+     * Súbela (2, 3…) para que el siguiente arranque REEMPLACE el agente
+     * (tono, saludo, instrucciones…) y todo el conocimiento con los del archivo,
      * aunque ya existan. Sin subirla, la app manda (solo se llena lo que falta).
      */
     revision: z.number().int().min(1).max(100000).optional(),

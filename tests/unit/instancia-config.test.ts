@@ -123,6 +123,7 @@ function puertoEnMemoria() {
     atajos: [] as string[],
     agenda: null as unknown,
     instrucciones: null as string | null,
+    tono: null as string | null,
     registro: null as Awaited<ReturnType<PuertoInstancia["registro"]>>,
   };
   const puerto: PuertoInstancia = {
@@ -134,8 +135,9 @@ function puertoEnMemoria() {
     reemplazarKb: async (_o, e) => {
       s.kb = [...e];
     },
-    reemplazarInstrucciones: async (_o, i) => {
-      s.instrucciones = i;
+    reemplazarAgente: async (_o, a) => {
+      s.instrucciones = a.instructions;
+      s.tono = a.tone;
       return true;
     },
     crearKb: async (_o, e) => void s.kb.push(...e),
@@ -212,10 +214,11 @@ describe("sembrarInstancia", () => {
     expect(s.instrucciones).toBeNull(); // sin revisión, la app manda
     s.kb = [{ editado: "por el dueño" }];
 
-    const v2 = { ...conAgente, revision: 2, agente: { ...conAgente.agente, instructions: "v2" } };
+    const v2 = { ...conAgente, revision: 2, agente: { ...conAgente.agente, instructions: "v2", tone: "cercano" } };
     const r = await sembrarInstancia(puerto, "org_1", v2, "DOP");
     expect(r.revision).toBe(2);
     expect(s.instrucciones).toBe("v2");
+    expect(s.tono).toBe("cercano");
     expect(s.kb).toEqual(cfg.conocimiento);
 
     // El siguiente arranque con la misma revisión ya no toca nada.
