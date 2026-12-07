@@ -23,6 +23,7 @@ import {
 } from "@/server/agenda/connectors";
 import { ConnectorError } from "@/server/agenda/connectors/types";
 import { moveLeadToStage } from "@/server/leads/stage-history";
+import { etapaAlAgendar } from "./etapa-al-agendar";
 import { publish } from "@/server/events/bus";
 
 /**
@@ -686,8 +687,9 @@ async function getContactName(
 }
 
 /**
- * El lead avanza a la siguiente etapa abierta al agendar — solo hacia adelante,
- * nunca retrocede.
+ * El lead avanza al agendar: a la etapa de «cita agendada» (evento Schedule)
+ * si la hay más adelante, si no a la siguiente abierta — solo hacia
+ * adelante, nunca retrocede (`etapaAlAgendar`).
  *
  * Pasa por `moveLeadToStage`, la única puerta que puede escribir `stage_id`:
  * mover el lead y registrar el movimiento en la bitácora son la misma
@@ -719,14 +721,13 @@ async function advanceLeadStage(
       id: schema.pipelineStage.id,
       position: schema.pipelineStage.position,
       kind: schema.pipelineStage.kind,
+      capiEvent: schema.pipelineStage.capiEvent,
     })
     .from(schema.pipelineStage)
     .where(scoped(schema.pipelineStage.organizationId, organizationId))
     .orderBy(asc(schema.pipelineStage.position));
 
-  const currentIdx = stages.findIndex((s) => s.id === lead.stageId);
-  if (currentIdx < 0) return;
-  const nextOpen = stages.find((s, i) => i > currentIdx && s.kind === "open");
+  const nextOpen = etapaAlAgendar(stages, lead.stageId);
   if (!nextOpen) return; // ya está en la última etapa abierta (o en un ancla)
 
   await moveLeadToStage({
