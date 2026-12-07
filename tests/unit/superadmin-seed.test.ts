@@ -8,6 +8,7 @@ import {
   type ConfigSuperadmin,
   type Hasher,
   type PuertoSemilla,
+  type RegistroSuperadmin,
 } from "@/server/auth/superadmin-seed";
 
 /**
@@ -20,6 +21,7 @@ import {
 const hasher: Hasher = {
   hash: async (p) => `h(${p})`,
   verify: async (h, p) => h === `h(${p})`,
+  huella: (p) => `f(${p})`,
 };
 
 type Estado = {
@@ -30,12 +32,22 @@ type Estado = {
   etapas: { orgId: string; name: string; capiEvent: string | null }[];
   perfiles: { id: string; orgId: string; instructions: string | null; name?: string }[];
   marcas: Record<string, unknown>;
+  registros: Record<string, RegistroSuperadmin>;
 };
 
 function puertoEnMemoria(): { puerto: PuertoSemilla; s: Estado } {
-  const s: Estado = { usuarios: [], cuentas: [], orgs: [], miembros: [], etapas: [], perfiles: [], marcas: {} };
+  const s: Estado = { usuarios: [], cuentas: [], orgs: [], miembros: [], etapas: [], perfiles: [], marcas: {}, registros: {} };
   const puerto: PuertoSemilla = {
     usuarioPorEmail: async (email) => s.usuarios.find((u) => u.email === email) ?? null,
+    usuarioPorId: async (id) => s.usuarios.find((u) => u.id === id) ?? null,
+    cambiarEmail: async (id, email) => {
+      const u = s.usuarios.find((x) => x.id === id);
+      if (u) u.email = email;
+    },
+    registro: async (orgId) => s.registros[orgId] ?? null,
+    guardarRegistro: async (orgId, r) => {
+      s.registros[orgId] = r;
+    },
     crearUsuario: async (u) => void s.usuarios.push(u),
     renombrarUsuario: async (id, name) => {
       const u = s.usuarios.find((x) => x.id === id);
@@ -194,6 +206,40 @@ describe("sembrarSuperadmin", () => {
     expect(s.perfiles[0]?.name).toBe("Asistente de Acme");
     expect(s.perfiles[0]?.instructions).toContain("Acme: pasteles a domicilio.");
     expect(perfilBase("Acme", null).greeting).not.toContain("Te ayudo con");
+  });
+
+  it("el correo y la contraseña cambiados en la app sobreviven a un reinicio", async () => {
+    const { puerto, s } = puertoEnMemoria();
+    await sembrarSuperadmin(puerto, CONFIG, hasher);
+    // El propietario cambia en Ajustes → Equipo su correo, nombre y contraseña.
+    s.usuarios[0]!.email = "nuevo@empresa.com";
+    s.usuarios[0]!.name = "Dueño";
+    s.cuentas[0]!.password = "h(clave-de-la-app)";
+    const r = await sembrarSuperadmin(puerto, CONFIG, hasher);
+    expect(r.usuario).toBe("existente");
+    expect(r.password).toBe("sin_cambios");
+    expect(s.usuarios).toHaveLength(1);
+    expect(s.usuarios[0]).toMatchObject({ email: "nuevo@empresa.com", name: "Dueño" });
+    expect(s.cuentas[0]?.password).toBe("h(clave-de-la-app)");
+  });
+
+  it("cambiar SUPERADMIN_EMAIL le pone el correo nuevo a la misma cuenta, sin duplicarla", async () => {
+    const { puerto, s } = puertoEnMemoria();
+    await sembrarSuperadmin(puerto, CONFIG, hasher);
+    const r = await sembrarSuperadmin(puerto, { ...CONFIG, email: "otro@empresa.com" }, hasher);
+    expect(r.usuario).toBe("correo_actualizado");
+    expect(s.usuarios).toHaveLength(1);
+    expect(s.usuarios[0]?.email).toBe("otro@empresa.com");
+    expect(s.miembros).toHaveLength(1);
+  });
+
+  it("cambiar SUPERADMIN_PASSWORD vuelve a mandar sobre la de la app", async () => {
+    const { puerto, s } = puertoEnMemoria();
+    await sembrarSuperadmin(puerto, CONFIG, hasher);
+    s.cuentas[0]!.password = "h(clave-de-la-app)";
+    const r = await sembrarSuperadmin(puerto, { ...CONFIG, password: "clave-del-servidor" }, hasher);
+    expect(r.password).toBe("sincronizada");
+    expect(s.cuentas[0]?.password).toBe("h(clave-del-servidor)");
   });
 
   it("las etapas base traen su evento de la CAPI", () => {

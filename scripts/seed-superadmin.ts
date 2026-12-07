@@ -12,6 +12,7 @@
  * sale con 0: el arranque nunca se cae por el seed. La contraseña jamás se
  * imprime.
  */
+import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -88,6 +89,8 @@ try {
   const r = await sembrarSuperadmin(puertoDrizzle(db), leido.config, {
     hash: (p) => hashPassword(p),
     verify: (hash, password) => verifyPassword({ hash, password }),
+    huella: (password) =>
+      createHmac("sha256", env.BETTER_AUTH_SECRET || "superadmin").update(password).digest("hex"),
   });
   console.log(
     `[seed-superadmin] ${leido.config.email}: usuario ${r.usuario}, contraseña ${r.password}, ` +

@@ -149,11 +149,29 @@ export function leerConfigSuperadmin(
 export type Hasher = {
   hash(password: string): Promise<string>;
   verify(hash: string, password: string): Promise<boolean>;
+  /**
+   * Huella estable de la contraseña del ENTORNO (HMAC con el secreto de la
+   * instancia): sirve para saber si `SUPERADMIN_PASSWORD` cambió desde el
+   * último arranque sin guardar nada que se pueda probar contra el login.
+   */
+  huella(password: string): string;
 };
+
+/**
+ * Lo que el seed sembró la última vez (en `organization.metadata.superadmin`).
+ * Con esto, lo que el propietario cambie en Ajustes → Equipo (correo,
+ * nombre, contraseña) sobrevive a los reinicios: el entorno solo vuelve a
+ * mandar cuando SUS valores cambian.
+ */
+export type RegistroSuperadmin = { userId: string; email: string; name: string; huella: string };
 
 /** Lo que el seed necesita de la base (implementado con Drizzle abajo). */
 export interface PuertoSemilla {
   usuarioPorEmail(email: string): Promise<{ id: string; name: string } | null>;
+  usuarioPorId(id: string): Promise<{ id: string; name: string } | null>;
+  cambiarEmail(id: string, email: string): Promise<void>;
+  registro(orgId: string): Promise<RegistroSuperadmin | null>;
+  guardarRegistro(orgId: string, registro: RegistroSuperadmin): Promise<void>;
   crearUsuario(u: { id: string; name: string; email: string }): Promise<void>;
   renombrarUsuario(id: string, name: string): Promise<void>;
   credencial(userId: string): Promise<{ id: string; password: string | null } | null>;
@@ -175,7 +193,7 @@ export interface PuertoSemilla {
 }
 
 export type ResultadoSemilla = {
-  usuario: "creado" | "existente";
+  usuario: "creado" | "existente" | "correo_actualizado";
   password: "creada" | "sincronizada" | "sin_cambios";
   organizacion: "creada" | "existente";
   membresia: "creada" | "promovida" | "existente";
@@ -192,18 +210,44 @@ export async function sembrarSuperadmin(
   const email = config.email.trim().toLowerCase();
   const r = {} as ResultadoSemilla;
 
-  // 1. Usuario
+  // 1. Organización principal (una instancia = un negocio)
+  let org = await puerto.organizacionPrincipal();
+  if (!org) {
+    org = { id: newId("organization") };
+    await puerto.crearOrganizacion({ id: org.id, name: config.orgName, slug: "principal" });
+    r.organizacion = "creada";
+  } else {
+    r.organizacion = "existente";
+  }
+  const registro = r.organizacion === "existente" ? await puerto.registro(org.id) : null;
+
+  // 2. Usuario. Si el correo del entorno no existe pero el seed ya sembró a
+  // alguien: o el propietario cambió su correo en la app (el entorno sigue
+  // igual → se respeta), o cambió SUPERADMIN_EMAIL (→ se le pone el nuevo).
   let usuario = await puerto.usuarioPorEmail(email);
-  if (!usuario) {
+  if (usuario) {
+    r.usuario = "existente";
+  } else if (registro && (usuario = await puerto.usuarioPorId(registro.userId))) {
+    if (registro.email === email) {
+      r.usuario = "existente";
+    } else {
+      await puerto.cambiarEmail(usuario.id, email);
+      r.usuario = "correo_actualizado";
+    }
+  } else {
     usuario = { id: newId("user"), name: config.name };
     await puerto.crearUsuario({ id: usuario.id, name: config.name, email });
     r.usuario = "creado";
-  } else {
-    if (usuario.name !== config.name) await puerto.renombrarUsuario(usuario.id, config.name);
-    r.usuario = "existente";
+  }
+  const mismoSembrado = registro?.userId === usuario.id;
+  if (r.usuario !== "creado" && usuario.name !== config.name && !(mismoSembrado && registro?.name === config.name)) {
+    await puerto.renombrarUsuario(usuario.id, config.name);
   }
 
-  // 2. Credencial (hash de Better Auth: el mismo que verifica el login)
+  // 3. Credencial (hash de Better Auth: el mismo que verifica el login). Si
+  // SUPERADMIN_PASSWORD no cambió desde el último arranque, la contraseña que
+  // el propietario haya puesto en la app se respeta.
+  const huella = hasher.huella(config.password);
   const cred = await puerto.credencial(usuario.id);
   if (!cred) {
     await puerto.crearCredencial({
@@ -212,21 +256,13 @@ export async function sembrarSuperadmin(
       password: await hasher.hash(config.password),
     });
     r.password = "creada";
+  } else if (mismoSembrado && registro?.huella === huella) {
+    r.password = "sin_cambios";
   } else if (!cred.password || !(await hasher.verify(cred.password, config.password))) {
     await puerto.cambiarPassword(cred.id, await hasher.hash(config.password));
     r.password = "sincronizada";
   } else {
     r.password = "sin_cambios";
-  }
-
-  // 3. Organización principal (una instancia = un negocio)
-  let org = await puerto.organizacionPrincipal();
-  if (!org) {
-    org = { id: newId("organization") };
-    await puerto.crearOrganizacion({ id: org.id, name: config.orgName, slug: "principal" });
-    r.organizacion = "creada";
-  } else {
-    r.organizacion = "existente";
   }
 
   // 4. Membresía owner
@@ -271,6 +307,8 @@ export async function sembrarSuperadmin(
     await puerto.guardarMarca(org.id, config.marca);
     r.marca = "aplicada";
   }
+
+  await puerto.guardarRegistro(org.id, { userId: usuario.id, email, name: config.name, huella });
   return r;
 }
 
@@ -290,6 +328,31 @@ export function puertoDrizzle(db: Db): PuertoSemilla {
     },
     async crearUsuario(u) {
       await db.insert(schema.user).values({ ...u, emailVerified: true });
+    },
+    async usuarioPorId(id) {
+      const [u] = await db
+        .select({ id: schema.user.id, name: schema.user.name })
+        .from(schema.user)
+        .where(eq(schema.user.id, id))
+        .limit(1);
+      return u ?? null;
+    },
+    async cambiarEmail(id, email) {
+      await db.update(schema.user).set({ email, updatedAt: new Date() }).where(eq(schema.user.id, id));
+    },
+    async registro(orgId) {
+      const r = leerMetadata(await metadataDe(db, orgId)).superadmin as Partial<RegistroSuperadmin> | undefined;
+      return r && typeof r.userId === "string" && typeof r.email === "string"
+        ? { userId: r.userId, email: r.email, name: String(r.name ?? ""), huella: String(r.huella ?? "") }
+        : null;
+    },
+    async guardarRegistro(orgId, registro) {
+      const meta = leerMetadata(await metadataDe(db, orgId));
+      meta.superadmin = registro;
+      await db
+        .update(schema.organization)
+        .set({ metadata: JSON.stringify(meta) })
+        .where(eq(schema.organization.id, orgId));
     },
     async renombrarUsuario(id, name) {
       await db.update(schema.user).set({ name, updatedAt: new Date() }).where(eq(schema.user.id, id));

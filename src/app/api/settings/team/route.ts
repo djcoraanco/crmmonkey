@@ -13,6 +13,7 @@ export const GET = withAuth(async (session) => {
   const members = await db
     .select({
       id: schema.member.id,
+      userId: schema.member.userId,
       role: schema.member.role,
       createdAt: schema.member.createdAt,
       name: schema.user.name,
@@ -22,11 +23,14 @@ export const GET = withAuth(async (session) => {
     .innerJoin(schema.user, eq(schema.member.userId, schema.user.id))
     .where(scoped(schema.member.organizationId, session.organizationId));
   return Response.json({
+    // Solo el propietario edita y quita cuentas (src/server/equipo.ts).
+    canManage: session.role === "owner",
     members: members.map((m) => ({
       id: m.id,
       role: m.role,
       name: m.name,
       email: m.email,
+      isSelf: m.userId === session.userId,
       createdAt: m.createdAt.toISOString(),
     })),
   });
