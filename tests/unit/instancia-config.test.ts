@@ -145,6 +145,15 @@ function puertoEnMemoria() {
   return { puerto, s };
 }
 
+describe("límite de las instrucciones", () => {
+  it("rechaza instrucciones más largas de lo que Ajustes → Agente deja guardar", () => {
+    const largo = "x".repeat(8001);
+    const r = leerConfigInstancia({ agente: { nombre: "A", instruccionesArchivo: "a.md" } }, () => largo);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errores.join(" ")).toContain("8001 caracteres");
+  });
+});
+
 describe("sembrarInstancia", () => {
   const cfg = ok({
     zonaHoraria: "America/Santo_Domingo",

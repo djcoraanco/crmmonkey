@@ -26,6 +26,12 @@ const DIAS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 type Dia = (typeof DIAS)[number];
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/**
+ * Los mismos topes de Ajustes → Agente (`src/server/http/agent-profile.ts`):
+ * un perfil sembrado más largo no se podría volver a guardar desde la app.
+ */
+export const MAX_INSTRUCCIONES = 8000;
+
 const texto = (max: number) => z.string().trim().min(1).max(max);
 
 const intervaloSchema = z
@@ -66,9 +72,9 @@ const esquema = z
     agente: z
       .object({
         nombre: texto(60),
-        tono: texto(2000).optional(),
+        tono: texto(500).optional(),
         saludo: texto(1000).optional(),
-        instrucciones: texto(60000).optional(),
+        instrucciones: texto(MAX_INSTRUCCIONES).optional(),
         instruccionesArchivo: texto(200).optional(),
         reglasDeEscalado: texto(4000).optional(),
         reactivarTrasHoras: z.number().int().min(1).max(720).nullable().optional(),
@@ -200,6 +206,12 @@ export function leerConfigInstancia(
     const instrucciones = c.agente.instruccionesArchivo
       ? archivo(c.agente.instruccionesArchivo, "agente.instruccionesArchivo")
       : (c.agente.instrucciones ?? null);
+    if (instrucciones && instrucciones.length > MAX_INSTRUCCIONES) {
+      errores.push(
+        `agente: las instrucciones tienen ${instrucciones.length} caracteres; el máximo es ${MAX_INSTRUCCIONES} ` +
+          "(el de Ajustes → Agente). Pasa los ejemplos y escenarios a «conocimiento»."
+      );
+    }
     agente = {
       name: c.agente.nombre,
       tone: c.agente.tono ?? null,
