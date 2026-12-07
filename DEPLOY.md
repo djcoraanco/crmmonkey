@@ -72,10 +72,26 @@ En el sitio del proxy:
 - Si la bandeja tarda en actualizarse: `proxy_buffering off;` y
   `proxy_read_timeout 3600s;` (la app ya manda `X-Accel-Buffering: no`).
 
-### C. Coolify, Render o Fly
+### C. Coolify
 
-`docker-compose.yml`, `render.yaml` y `fly.toml` ya traen los módulos
-encendidos; añade en la plataforma las variables de la sección 1.
+1. **New Resource → Private Repository** (o Public), con este repo y la rama
+   `main`. Build pack: **Docker Compose**; «Docker Compose Location»:
+   `/docker-compose.coolify.yml`.
+2. **Environment Variables** → vista «Developer»: pega el `.env` de la
+   instancia (sección 1).
+3. En el servicio `app`, **Domains**: `https://TU_DOMINIO:3000` (el `:3000`
+   le dice a Coolify a qué puerto del contenedor apuntar; el HTTPS lo pone
+   Coolify). El DNS del dominio debe apuntar al servidor de Coolify.
+   Coolify muestra también, vacías, las demás variables que el compose
+   menciona (`BRAIN_*`, `WHISPER_*`, `BRAND_*`…): déjalas vacías, el compose
+   de Coolify les da su valor por defecto.
+4. **Deploy**. La imagen se construye desde el repo, con `config/` dentro.
+   Para actualizar: push a `main` y «Redeploy» (o el webhook de Coolify).
+
+### D. Render o Fly
+
+`render.yaml` y `fly.toml` ya traen los módulos encendidos; añade en la
+plataforma las variables de la sección 1.
 
 ### Varias instancias en el mismo servidor
 
