@@ -122,8 +122,13 @@ function puertoEnMemoria() {
     servicios: [] as { category: string; name: string; currency: string }[],
     atajos: [] as string[],
     agenda: null as unknown,
+    registro: null as Awaited<ReturnType<PuertoInstancia["registro"]>>,
   };
   const puerto: PuertoInstancia = {
+    registro: async () => s.registro,
+    guardarRegistro: async (_o, r) => {
+      s.registro = r;
+    },
     contarKb: async () => s.kb.length,
     crearKb: async (_o, e) => void s.kb.push(...e),
     clavesDeCampos: async () => s.campos,
@@ -163,5 +168,26 @@ describe("sembrarInstancia", () => {
     const r = await sembrarInstancia(puerto, "org_1", cfg, "DOP");
     expect(r).toEqual({ conocimiento: "existente", campos: 0, servicios: 0, respuestasRapidas: 0, agenda: "existente" });
     expect([s.kb.length, s.campos.length, s.servicios.length, s.atajos.length]).toEqual([1, 1, 2, 1]);
+  });
+
+  it("lo que el dueño borró o renombró no reaparece al reiniciar", async () => {
+    const { puerto, s } = puertoEnMemoria();
+    await sembrarInstancia(puerto, "org_1", cfg, "DOP");
+    s.kb = [];
+    s.campos = [];
+    s.servicios = [{ category: "C", name: "Evaluación inicial", currency: "USD" }];
+    s.atajos = [];
+    const r = await sembrarInstancia(puerto, "org_1", cfg, "DOP");
+    expect(r).toEqual({ conocimiento: "existente", campos: 0, servicios: 0, respuestasRapidas: 0, agenda: "existente" });
+    expect([s.kb.length, s.campos.length, s.servicios.length, s.atajos.length]).toEqual([0, 0, 1, 0]);
+  });
+
+  it("lo que se añade después al archivo sí se siembra", async () => {
+    const { puerto, s } = puertoEnMemoria();
+    await sembrarInstancia(puerto, "org_1", cfg, "DOP");
+    const nuevo = { ...cfg, respuestasRapidas: [...cfg.respuestasRapidas, { atajo: "precio", texto: "Desde" }] };
+    const r = await sembrarInstancia(puerto, "org_1", nuevo, "DOP");
+    expect(r.respuestasRapidas).toBe(1);
+    expect(s.atajos).toEqual(["ubicacion", "precio"]);
   });
 });

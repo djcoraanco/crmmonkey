@@ -17,11 +17,21 @@ import type { AgendaSemilla, CampoSemilla, ConfigInstancia, EntradaKb } from "./
  *  - respuestas rápidas: las que falten por atajo;
  *  - agenda: si nunca se guardó (después manda Ajustes → Agenda).
  *
+ * Y cada cosa se siembra UNA sola vez: lo sembrado queda anotado en
+ * `organization.metadata.instancia`, así que lo que el dueño borre o
+ * renombre en la app no reaparece en el siguiente arranque. Lo que se añada
+ * después al archivo sí se siembra.
+ *
  * Re-ejecutable en cada arranque. El núcleo opera sobre un puerto para
  * probarlo sin base.
  */
 
+/** Lo que la semilla ya sembró alguna vez (llaves del archivo). */
+export type RegistroInstancia = { kb: boolean; campos: string[]; servicios: string[]; atajos: string[] };
+
 export interface PuertoInstancia {
+  registro(orgId: string): Promise<RegistroInstancia | null>;
+  guardarRegistro(orgId: string, registro: RegistroInstancia): Promise<void>;
   contarKb(orgId: string): Promise<number>;
   crearKb(orgId: string, entradas: EntradaKb[]): Promise<void>;
   clavesDeCampos(orgId: string): Promise<string[]>;
@@ -49,10 +59,16 @@ export async function sembrarInstancia(
   monedaPorDefecto: string
 ): Promise<ResultadoInstancia> {
   const r = {} as ResultadoInstancia;
+  const previo = await puerto.registro(orgId);
+  const yaSembrado = {
+    campos: new Set(previo?.campos ?? []),
+    servicios: new Set(previo?.servicios ?? []),
+    atajos: new Set(previo?.atajos ?? []),
+  };
 
   if (cfg.conocimiento.length === 0) {
     r.conocimiento = 0;
-  } else if ((await puerto.contarKb(orgId)) > 0) {
+  } else if (previo?.kb || (await puerto.contarKb(orgId)) > 0) {
     r.conocimiento = "existente";
   } else {
     await puerto.crearKb(orgId, cfg.conocimiento);
@@ -62,20 +78,22 @@ export async function sembrarInstancia(
   const claves = new Set(await puerto.clavesDeCampos(orgId));
   const camposNuevos = cfg.campos
     .map((c, position) => ({ ...c, position }))
-    .filter((c) => !claves.has(c.key));
+    .filter((c) => !claves.has(c.key) && !yaSembrado.campos.has(c.key));
   if (camposNuevos.length) await puerto.crearCampos(orgId, camposNuevos);
   r.campos = camposNuevos.length;
 
   const actuales = await puerto.servicios(orgId);
   const ya = new Set(actuales.map(llaveServicio));
   const serviciosNuevos = cfg.servicios
-    .filter((s) => !ya.has(llaveServicio(s)))
+    .filter((s) => !ya.has(llaveServicio(s)) && !yaSembrado.servicios.has(llaveServicio(s)))
     .map((s, i) => ({ ...s, currency: s.currency ?? monedaPorDefecto, position: actuales.length + i }));
   if (serviciosNuevos.length) await puerto.crearServicios(orgId, serviciosNuevos);
   r.servicios = serviciosNuevos.length;
 
   const atajos = new Set(await puerto.atajos(orgId));
-  const respuestasNuevas = cfg.respuestasRapidas.filter((q) => !atajos.has(q.atajo));
+  const respuestasNuevas = cfg.respuestasRapidas.filter(
+    (q) => !atajos.has(q.atajo) && !yaSembrado.atajos.has(q.atajo)
+  );
   if (respuestasNuevas.length) await puerto.crearRespuestas(orgId, respuestasNuevas);
   r.respuestasRapidas = respuestasNuevas.length;
 
@@ -87,6 +105,14 @@ export async function sembrarInstancia(
     await puerto.crearAgenda(orgId, cfg.agenda);
     r.agenda = "creada";
   }
+
+  const union = (a: Set<string>, b: string[]) => [...new Set([...a, ...b])];
+  await puerto.guardarRegistro(orgId, {
+    kb: Boolean(previo?.kb) || cfg.conocimiento.length > 0,
+    campos: union(yaSembrado.campos, cfg.campos.map((c) => c.key)),
+    servicios: union(yaSembrado.servicios, cfg.servicios.map(llaveServicio)),
+    atajos: union(yaSembrado.atajos, cfg.respuestasRapidas.map((q) => q.atajo)),
+  });
   return r;
 }
 
@@ -103,8 +129,44 @@ const HORARIO_POR_DEFECTO = {
   fri: [{ start: "09:00", end: "18:00" }],
 };
 
+async function metadataDe(db: Db, orgId: string): Promise<Record<string, unknown>> {
+  const [o] = await db
+    .select({ metadata: schema.organization.metadata })
+    .from(schema.organization)
+    .where(eq(schema.organization.id, orgId))
+    .limit(1);
+  try {
+    const m = JSON.parse(o?.metadata ?? "{}") as unknown;
+    return typeof m === "object" && m !== null ? (m as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+const listaDeTexto = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+
 export function puertoInstanciaDrizzle(db: Db): PuertoInstancia {
   return {
+    async registro(orgId) {
+      const r = (await metadataDe(db, orgId)).instancia;
+      if (typeof r !== "object" || r === null) return null;
+      const v = r as Record<string, unknown>;
+      return {
+        kb: v.kb === true,
+        campos: listaDeTexto(v.campos),
+        servicios: listaDeTexto(v.servicios),
+        atajos: listaDeTexto(v.atajos),
+      };
+    },
+    async guardarRegistro(orgId, registro) {
+      const meta = await metadataDe(db, orgId);
+      meta.instancia = registro;
+      await db
+        .update(schema.organization)
+        .set({ metadata: JSON.stringify(meta) })
+        .where(eq(schema.organization.id, orgId));
+    },
     async contarKb(orgId) {
       const [c] = await db.select({ n: count() }).from(schema.kbEntry).where(eq(schema.kbEntry.organizationId, orgId));
       return c?.n ?? 0;
