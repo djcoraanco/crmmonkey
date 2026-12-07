@@ -122,6 +122,7 @@ function puertoEnMemoria() {
     servicios: [] as { category: string; name: string; currency: string }[],
     atajos: [] as string[],
     agenda: null as unknown,
+    instrucciones: null as string | null,
     registro: null as Awaited<ReturnType<PuertoInstancia["registro"]>>,
   };
   const puerto: PuertoInstancia = {
@@ -130,6 +131,13 @@ function puertoEnMemoria() {
       s.registro = r;
     },
     contarKb: async () => s.kb.length,
+    reemplazarKb: async (_o, e) => {
+      s.kb = [...e];
+    },
+    reemplazarInstrucciones: async (_o, i) => {
+      s.instrucciones = i;
+      return true;
+    },
     crearKb: async (_o, e) => void s.kb.push(...e),
     clavesDeCampos: async () => s.campos,
     crearCampos: async (_o, c) => void s.campos.push(...c.map((x) => x.key)),
@@ -195,6 +203,26 @@ describe("sembrarInstancia", () => {
     const r = await sembrarInstancia(puerto, "org_1", cfg, "DOP");
     expect(r).toEqual({ conocimiento: "existente", campos: 0, servicios: 0, respuestasRapidas: 0, agenda: "existente" });
     expect([s.kb.length, s.campos.length, s.servicios.length, s.atajos.length]).toEqual([0, 0, 1, 0]);
+  });
+
+  it("subir la revisión reemplaza una vez las instrucciones y el conocimiento", async () => {
+    const { puerto, s } = puertoEnMemoria();
+    const conAgente = { ...cfg, agente: { name: "A", tone: null, greeting: null, instructions: "v1", escalationRules: null, reactivateAfterHours: 24 } };
+    await sembrarInstancia(puerto, "org_1", conAgente, "DOP");
+    expect(s.instrucciones).toBeNull(); // sin revisión, la app manda
+    s.kb = [{ editado: "por el dueño" }];
+
+    const v2 = { ...conAgente, revision: 2, agente: { ...conAgente.agente, instructions: "v2" } };
+    const r = await sembrarInstancia(puerto, "org_1", v2, "DOP");
+    expect(r.revision).toBe(2);
+    expect(s.instrucciones).toBe("v2");
+    expect(s.kb).toEqual(cfg.conocimiento);
+
+    // El siguiente arranque con la misma revisión ya no toca nada.
+    s.instrucciones = "editado en la app";
+    const otra = await sembrarInstancia(puerto, "org_1", v2, "DOP");
+    expect(otra.revision).toBeUndefined();
+    expect(s.instrucciones).toBe("editado en la app");
   });
 
   it("lo que se añade después al archivo sí se siembra", async () => {

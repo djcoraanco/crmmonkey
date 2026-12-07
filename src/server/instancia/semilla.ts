@@ -17,6 +17,10 @@ import type { AgendaSemilla, CampoSemilla, ConfigInstancia, EntradaKb } from "./
  *  - respuestas rápidas: las que falten por atajo;
  *  - agenda: si nunca se guardó (después manda Ajustes → Agenda).
  *
+ * Al subir `revision` en el archivo, el siguiente arranque REEMPLAZA una
+ * vez las instrucciones del agente y todo el conocimiento con los del
+ * archivo: así un cambio del prompt llega con solo desplegar.
+ *
  * Y cada cosa se siembra UNA sola vez: lo sembrado queda anotado en
  * `organization.metadata.instancia`, así que lo que el dueño borre o
  * renombre en la app no reaparece en el siguiente arranque. Lo que se añada
@@ -27,12 +31,22 @@ import type { AgendaSemilla, CampoSemilla, ConfigInstancia, EntradaKb } from "./
  */
 
 /** Lo que la semilla ya sembró alguna vez (llaves del archivo). */
-export type RegistroInstancia = { kb: boolean; campos: string[]; servicios: string[]; atajos: string[] };
+export type RegistroInstancia = {
+  kb: boolean;
+  campos: string[];
+  servicios: string[];
+  atajos: string[];
+  /** La `revision` del archivo ya aplicada (1 si nunca se dijo). */
+  revision?: number;
+};
 
 export interface PuertoInstancia {
   registro(orgId: string): Promise<RegistroInstancia | null>;
   guardarRegistro(orgId: string, registro: RegistroInstancia): Promise<void>;
   contarKb(orgId: string): Promise<number>;
+  /** Borra todo el conocimiento y deja solo estas entradas (en una transacción). */
+  reemplazarKb(orgId: string, entradas: EntradaKb[]): Promise<void>;
+  reemplazarInstrucciones(orgId: string, instructions: string): Promise<boolean>;
   crearKb(orgId: string, entradas: EntradaKb[]): Promise<void>;
   clavesDeCampos(orgId: string): Promise<string[]>;
   crearCampos(orgId: string, campos: (CampoSemilla & { position: number })[]): Promise<void>;
@@ -50,6 +64,8 @@ export type ResultadoInstancia = {
   servicios: number;
   respuestasRapidas: number;
   agenda: "creada" | "existente" | "omitida";
+  /** Revisión nueva aplicada: instrucciones y conocimiento reemplazados. */
+  revision?: number;
 };
 
 export async function sembrarInstancia(
@@ -66,8 +82,19 @@ export async function sembrarInstancia(
     atajos: new Set(previo?.atajos ?? []),
   };
 
+  const revision = cfg.revision ?? 1;
+  const reaplicar = revision > (previo?.revision ?? 1);
+
+  if (reaplicar) {
+    if (cfg.agente?.instructions) await puerto.reemplazarInstrucciones(orgId, cfg.agente.instructions);
+    r.revision = revision;
+  }
+
   if (cfg.conocimiento.length === 0) {
     r.conocimiento = 0;
+  } else if (reaplicar) {
+    await puerto.reemplazarKb(orgId, cfg.conocimiento);
+    r.conocimiento = cfg.conocimiento.length;
   } else if (previo?.kb || (await puerto.contarKb(orgId)) > 0) {
     r.conocimiento = "existente";
   } else {
@@ -112,6 +139,7 @@ export async function sembrarInstancia(
     campos: union(yaSembrado.campos, cfg.campos.map((c) => c.key)),
     servicios: union(yaSembrado.servicios, cfg.servicios.map(llaveServicio)),
     atajos: union(yaSembrado.atajos, cfg.respuestasRapidas.map((q) => q.atajo)),
+    revision: Math.max(revision, previo?.revision ?? 1),
   });
   return r;
 }
@@ -154,6 +182,7 @@ export function puertoInstanciaDrizzle(db: Db): PuertoInstancia {
       const v = r as Record<string, unknown>;
       return {
         kb: v.kb === true,
+        ...(typeof v.revision === "number" ? { revision: v.revision } : {}),
         campos: listaDeTexto(v.campos),
         servicios: listaDeTexto(v.servicios),
         atajos: listaDeTexto(v.atajos),
@@ -170,6 +199,22 @@ export function puertoInstanciaDrizzle(db: Db): PuertoInstancia {
     async contarKb(orgId) {
       const [c] = await db.select({ n: count() }).from(schema.kbEntry).where(eq(schema.kbEntry.organizationId, orgId));
       return c?.n ?? 0;
+    },
+    async reemplazarKb(orgId, entradas) {
+      await db.transaction(async (tx) => {
+        await tx.delete(schema.kbEntry).where(eq(schema.kbEntry.organizationId, orgId));
+        await tx
+          .insert(schema.kbEntry)
+          .values(entradas.map((e) => ({ id: newId("kbEntry"), organizationId: orgId, ...e })));
+      });
+    },
+    async reemplazarInstrucciones(orgId, instructions) {
+      const filas = await db
+        .update(schema.agentProfile)
+        .set({ instructions, updatedAt: new Date() })
+        .where(eq(schema.agentProfile.organizationId, orgId))
+        .returning({ id: schema.agentProfile.id });
+      return filas.length > 0;
     },
     async crearKb(orgId, entradas) {
       await db.insert(schema.kbEntry).values(

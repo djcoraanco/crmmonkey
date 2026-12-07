@@ -103,7 +103,8 @@ try {
       const ri = await sembrarInstancia(puertoInstanciaDrizzle(db), org.id, instancia, moneda);
       console.log(
         `[seed-instancia] conocimiento ${ri.conocimiento}, campos +${ri.campos}, servicios +${ri.servicios}, ` +
-          `respuestas rápidas +${ri.respuestasRapidas}, agenda ${ri.agenda}`
+          `respuestas rápidas +${ri.respuestasRapidas}, agenda ${ri.agenda}` +
+          (ri.revision ? `, revisión ${ri.revision} aplicada (instrucciones y conocimiento reemplazados)` : "")
       );
     }
   }

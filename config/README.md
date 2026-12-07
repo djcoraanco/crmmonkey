@@ -10,6 +10,7 @@ Sin `instancia.json`, la instancia arranca solo con lo del `.env`.
 
 | Clave | Qué crea | Cuándo |
 |---|---|---|
+| `revision` | Al subirla (2, 3…), REEMPLAZA las instrucciones del agente y todo el conocimiento con los del archivo | Una vez por revisión nueva |
 | `organizacion`, `negocio` | Nombre del negocio y a qué se dedica | Al crear la organización |
 | `marca` (`nombre`, `acento`, `moneda`) | Ajustes → Marca | Si nunca se guardó una marca |
 | `zonaHoraria`, `agenda` | Ajustes → Agenda (horario, duración de la cita) | Si nunca se guardó la agenda |
@@ -19,6 +20,13 @@ Sin `instancia.json`, la instancia arranca solo con lo del `.env`.
 | `campos` | Campos personalizados de contactos | Los que falten por clave |
 | `servicios` | Servicios y Precios (`monto` en unidades, no centavos) | Los que falten por categoría + nombre |
 | `respuestasRapidas` | `/atajos` de la Bandeja | Los que falten por atajo |
+
+Para cambiar el prompt o el conocimiento de una instancia ya desplegada:
+edita los archivos, sube `revision` en `instancia.json` y despliega. Ojo: lo
+que el dueño haya cambiado en esas dos pantallas se reemplaza. Cada cosa se
+siembra una sola vez: lo que el dueño borre o renombre no reaparece. Los
+textos respetan los topes de la app (8000 caracteres por instrucciones y por
+bloque de conocimiento).
 
 El `.env` gana sobre el archivo en lo que comparten (`SUPERADMIN_ORG_NAME`,
 `BUSINESS_DESCRIPTION`, `BRAND_*`). Un archivo inválido no tumba el arranque:

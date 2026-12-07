@@ -42,6 +42,12 @@ const intervaloSchema = z
 
 const esquema = z
   .object({
+    /**
+     * Súbela (2, 3…) para que el siguiente arranque REEMPLACE las
+     * instrucciones del agente y todo el conocimiento con los del archivo,
+     * aunque ya existan. Sin subirla, la app manda (solo se llena lo que falta).
+     */
+    revision: z.number().int().min(1).max(100000).optional(),
     organizacion: texto(80).optional(),
     negocio: texto(400).optional(),
     marca: z
@@ -161,6 +167,7 @@ export type AgendaSemilla = {
 };
 
 export type ConfigInstancia = {
+  revision?: number;
   organizacion?: string;
   negocio?: string;
   marca?: { name?: string; accent?: string; currency?: Currency };
@@ -310,6 +317,7 @@ export function leerConfigInstancia(
   return {
     ok: true,
     config: {
+      ...(c.revision !== undefined ? { revision: c.revision } : {}),
       organizacion: c.organizacion,
       negocio: c.negocio,
       marca: marca && Object.keys(marca).length ? marca : undefined,
