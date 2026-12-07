@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { fichaACampos } from "@/lib/ficha-a-campos";
+import { guardarValoresDeContacto, listarCampos } from "@/server/custom-fields";
 
 /**
  * Ficha de calificación del lead: lo que el cerebro externo va descubriendo
@@ -116,7 +118,25 @@ export async function upsertFicha(input: {
     .set({ ficha: merged, updatedAt: new Date() })
     .where(alcance);
 
+  await copiarACampos(input.organizationId, input.contactId, patch);
   return { ficha: merged };
+}
+
+/**
+ * Lo de la ficha cuya clave es la de un campo personalizado del contacto
+ * llena también ese campo (`fichaACampos`). Efecto secundario: si falla, la
+ * ficha ya quedó guardada y el error solo va al log.
+ */
+async function copiarACampos(organizationId: string, contactId: string, patch: Ficha): Promise<void> {
+  try {
+    const campos = await listarCampos(organizationId);
+    if (campos.length === 0) return;
+    const valores = fichaACampos(campos, patch);
+    if (Object.keys(valores).length === 0) return;
+    await guardarValoresDeContacto(organizationId, contactId, valores);
+  } catch (err) {
+    console.warn(`[ficha] no pude copiar a los campos personalizados: ${err instanceof Error ? err.message : err}`);
+  }
 }
 
 /**
