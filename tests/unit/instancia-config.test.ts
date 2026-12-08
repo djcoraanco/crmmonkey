@@ -124,6 +124,7 @@ function puertoEnMemoria() {
     agenda: null as unknown,
     instrucciones: null as string | null,
     tono: null as string | null,
+    nombres: null as { organizacion?: string; marca?: string } | null,
     registro: null as Awaited<ReturnType<PuertoInstancia["registro"]>>,
   };
   const puerto: PuertoInstancia = {
@@ -153,6 +154,9 @@ function puertoEnMemoria() {
     },
     reemplazarAgenda: async (_o, a) => {
       s.agenda = a;
+    },
+    renombrar: async (_o, n) => {
+      s.nombres = n;
     },
   };
   return { puerto, s };
@@ -224,6 +228,7 @@ describe("sembrarInstancia", () => {
     expect(s.tono).toBe("cercano");
     expect(s.kb).toEqual(cfg.conocimiento);
     expect(r.agenda).toBe("creada");
+    expect(s.nombres).toBeNull(); // el archivo no trae nombre: no se toca
 
     // El siguiente arranque con la misma revisión ya no toca nada.
     s.instrucciones = "editado en la app";
@@ -239,5 +244,22 @@ describe("sembrarInstancia", () => {
     const r = await sembrarInstancia(puerto, "org_1", nuevo, "DOP");
     expect(r.respuestasRapidas).toBe(1);
     expect(s.atajos).toEqual(["ubicacion", "precio"]);
+  });
+});
+
+describe("subir la revisión también renombra el negocio y la marca", () => {
+  it("pone organizacion y marca.nombre del archivo, una sola vez", async () => {
+    const { puerto, s } = puertoEnMemoria();
+    const base = ok({ organizacion: "Viejo", marca: { nombre: "Viejo" }, conocimiento: [] });
+    await sembrarInstancia(puerto, "org_1", base, "DOP");
+    expect(s.nombres).toBeNull(); // sin revisión nueva, manda la app
+
+    const v2 = ok({ revision: 2, organizacion: "Plaza Saint Michelle", marca: { nombre: "Plaza Saint Michelle" }, conocimiento: [] });
+    await sembrarInstancia(puerto, "org_1", v2, "DOP");
+    expect(s.nombres).toEqual({ organizacion: "Plaza Saint Michelle", marca: "Plaza Saint Michelle" });
+
+    s.nombres = null;
+    await sembrarInstancia(puerto, "org_1", v2, "DOP");
+    expect(s.nombres).toBeNull();
   });
 });

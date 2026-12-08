@@ -10,7 +10,7 @@ Sin `instancia.json`, la instancia arranca solo con lo del `.env`.
 
 | Clave | Qué crea | Cuándo |
 |---|---|---|
-| `revision` | Al subirla (2, 3…), REEMPLAZA el agente (tono, saludo, instrucciones, escalado), todo el conocimiento y la agenda con los del archivo | Una vez por revisión nueva |
+| `revision` | Al subirla (2, 3…), REEMPLAZA el agente (tono, saludo, instrucciones, escalado), todo el conocimiento, la agenda y el nombre del negocio y de la marca con los del archivo | Una vez por revisión nueva |
 | `organizacion`, `negocio` | Nombre del negocio y a qué se dedica | Al crear la organización |
 | `marca` (`nombre`, `acento`, `moneda`) | Ajustes → Marca | Si nunca se guardó una marca |
 | `zonaHoraria`, `agenda` | Ajustes → Agenda (`horario`, `duracionMinutos`, `inicioCadaMinutos`: cada cuánto puede empezar una cita, `avisoMinimoHoras`, `diasAdelante`) | Si nunca se guardó la agenda |

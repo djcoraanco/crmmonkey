@@ -20,7 +20,9 @@ import type { AgendaSemilla, CampoSemilla, ConfigInstancia, EntradaKb } from "./
  * Al subir `revision` en el archivo, el siguiente arranque REEMPLAZA una
  * vez el agente (nombre, tono, saludo, instrucciones, escalado), todo el
  * conocimiento y la agenda (horario, duración, inicio, aviso, días) con los
- * del archivo: así un cambio del prompt llega con solo desplegar.
+ * del archivo, y también el nombre del negocio (`organizacion`) y el de la
+ * marca (`marca.nombre`): así un cambio del prompt o del nombre llega con
+ * solo desplegar.
  *
  * Y cada cosa se siembra UNA sola vez: lo sembrado queda anotado en
  * `organization.metadata.instancia`, así que lo que el dueño borre o
@@ -60,6 +62,8 @@ export interface PuertoInstancia {
   /** Pone la agenda del archivo (crea la fila si no existe). */
   reemplazarAgenda(orgId: string, agenda: AgendaSemilla): Promise<void>;
   crearAgenda(orgId: string, agenda: AgendaSemilla): Promise<void>;
+  /** Pone el nombre del negocio y/o el de la marca (lo demás de la marca se queda). */
+  renombrar(orgId: string, nombres: { organizacion?: string; marca?: string }): Promise<void>;
 }
 
 export type ResultadoInstancia = {
@@ -91,6 +95,11 @@ export async function sembrarInstancia(
 
   if (reaplicar) {
     if (cfg.agente) await puerto.reemplazarAgente(orgId, cfg.agente);
+    const nombres = {
+      ...(cfg.organizacion ? { organizacion: cfg.organizacion } : {}),
+      ...(cfg.marca?.name ? { marca: cfg.marca.name } : {}),
+    };
+    if (Object.keys(nombres).length) await puerto.renombrar(orgId, nombres);
     r.revision = revision;
   }
 
@@ -318,6 +327,17 @@ export function puertoInstanciaDrizzle(db: Db): PuertoInstancia {
           target: schema.calendarSettings.organizationId,
           set: { ...valores, updatedAt: new Date() },
         });
+    },
+    async renombrar(orgId, nombres) {
+      const meta = await metadataDe(db, orgId);
+      if (nombres.marca) {
+        const previa = typeof meta.branding === "object" && meta.branding !== null ? meta.branding : {};
+        meta.branding = { ...previa, name: nombres.marca };
+      }
+      await db
+        .update(schema.organization)
+        .set({ ...(nombres.organizacion ? { name: nombres.organizacion } : {}), metadata: JSON.stringify(meta) })
+        .where(eq(schema.organization.id, orgId));
     },
     async crearAgenda(orgId, a) {
       await db.insert(schema.calendarSettings).values({
