@@ -90,7 +90,7 @@ const horas = (slots: { time: string }[]) => slots.map((s) => s.time);
 describe("«¿mañana en la tarde?» (el fallo de la prueba de punta a punta)", () => {
   const s = ajustes();
 
-  it("el reparto de siempre solo ve la mañana de cada día… y ahora lo dice", () => {
+  it("el reparto toma mañana, tarde y noche de cada día… y dice hasta dónde llega", () => {
     const { slots, query } = armarHuecos({
       todos: libres(s, "2026-09-21", "2026-09-28"),
       timezone: MX,
@@ -101,7 +101,7 @@ describe("«¿mañana en la tarde?» (el fallo de la prueba de punta a punta)", 
       days: 5,
     });
     const manana = slots.filter((x) => x.dayIso === "2026-09-22");
-    expect(horas(manana)).toEqual(["10:00", "10:30", "11:00"]);
+    expect(horas(manana)).toEqual(["10:00", "14:30", "18:30"]);
     // 3 por día × 4 días = 12: el jueves 24 fue el último revisado.
     expect(query).toEqual({
       date: null,

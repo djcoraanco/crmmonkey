@@ -75,3 +75,27 @@ describe("al consultar un día, el agente recibe todos los inicios", () => {
     expect(horas(slots).at(-1)).toBe("18:30");
   });
 });
+
+describe("sin fecha, el reparto no se queda en la mañana", () => {
+  it("lunes de Plaza Saint Michelle: 3 horas a lo largo del día, la tarde incluida", () => {
+    const lunes = "2026-12-07";
+    const candidatos = expandWorkingDayToUtc(
+      lunes,
+      [
+        { start: "05:30", end: "12:30" },
+        { start: "15:00", end: "19:00" },
+      ],
+      TZ,
+      30,
+      0,
+      15
+    );
+    const now = new Date("2026-12-06T12:00:00Z");
+    const todos = filterFreeSlots(candidatos, [], { now, minNoticeHours: 2, timezone: TZ });
+    const { slots } = armarHuecos({ todos, timezone: TZ, now, maxDaysAhead: 14, limit: 12, perDay: 3, days: 5 });
+    const delLunes = horas(slots.filter((s) => s.dayIso === lunes));
+    expect(delLunes[0]).toBe("05:30");
+    expect(delLunes.at(-1)).toBe("18:30");
+    expect(delLunes.some((h) => h >= "15:00")).toBe(true);
+  });
+});

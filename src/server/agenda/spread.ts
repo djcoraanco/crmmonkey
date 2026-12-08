@@ -48,7 +48,9 @@ export function spreadByDay(
   // conserva el orden de inserción.
   const out: SpreadSlot[] = [];
   for (const [dayIso, daySlots] of byDay) {
-    for (const slot of daySlots.slice(0, perDay)) {
+    // Repartidas a lo largo del día, no las primeras: con las tres primeras
+    // (5:30, 5:45, 6:00) quien pidió la tarde solo veía mañanas.
+    for (const slot of aLoLargoDelDia(daySlots, perDay)) {
       if (out.length >= limit) return out;
       out.push({
         ...slot,

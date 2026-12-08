@@ -219,8 +219,8 @@ describe("sin date: la misma forma de siempre, más query", () => {
     );
     expect(slots.filter((s) => s.dayIso === "2026-09-22").map((s) => s.time)).toEqual([
       "10:00",
-      "10:30",
-      "11:00",
+      "14:30",
+      "18:30",
     ]);
     expect(json!.diasConAgenda).toEqual([
       "2026-09-21",
