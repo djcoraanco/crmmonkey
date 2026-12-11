@@ -59,6 +59,8 @@ const prefixes = {
   serviceItem: "srv",
   customField: "cf",
   customFieldValue: "cfv",
+  // 080 — recordatorio retenido hasta una hora permitida
+  heldFollowUp: "hfu",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

@@ -6,6 +6,7 @@ import { iniciarWorker, tanda } from "@/server/dispatch/worker";
 import { iniciarRedDeSeguridad } from "@/server/dispatch/red-de-seguridad";
 import { cifrarSecretosEnClaro } from "@/server/zernio/secreto-guardado";
 import { barrido, iniciarBarrido } from "@/server/webhooks/worker";
+import { barridoRecordatorios, iniciarRecordatorios } from "@/server/recordatorios/worker";
 
 /**
  * 008 — Aviso al arranque si MEDIA_DIR no es escribible. Sin esto, el primer
@@ -126,4 +127,13 @@ export function resumeDispatch(): void {
 export function resumeWebhooks(): void {
   iniciarBarrido();
   void barrido();
+}
+
+/**
+ * 080 — Arranca el barrido de los recordatorios retenidos hasta su hora. La
+ * primera pasada envía lo que venció mientras el proceso estaba caído.
+ */
+export function resumeRecordatorios(): void {
+  iniciarRecordatorios();
+  void barridoRecordatorios();
 }

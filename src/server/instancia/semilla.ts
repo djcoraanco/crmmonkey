@@ -234,6 +234,7 @@ export function puertoInstanciaDrizzle(db: Db): PuertoInstancia {
           instructions: a.instructions,
           escalationRules: a.escalationRules,
           reactivateAfterHours: a.reactivateAfterHours,
+          ...(a.followUpTimes !== undefined ? { followUpTimes: a.followUpTimes } : {}),
           updatedAt: new Date(),
         })
         .where(eq(schema.agentProfile.organizationId, orgId))

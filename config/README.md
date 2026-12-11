@@ -15,6 +15,7 @@ Sin `instancia.json`, la instancia arranca solo con lo del `.env`.
 | `marca` (`nombre`, `acento`, `moneda`) | Ajustes → Marca | Si nunca se guardó una marca |
 | `zonaHoraria`, `agenda` | Ajustes → Agenda (`horario`, `duracionMinutos`, `inicioCadaMinutos`: cada cuánto puede empezar una cita, `avisoMinimoHoras`, `diasAdelante`) | Si nunca se guardó la agenda |
 | `agente` | Perfil del agente; `instruccionesArchivo` apunta a un `.md` | Si no hay perfil o sus instrucciones están vacías |
+| `agente.horasDeRecordatorios` | Horas (`"08:00"`, 24 h, zona del negocio) a las que pueden salir los recordatorios del agente; fuera de ellas esperan a la siguiente. `[]` = a cualquier hora | Con una `revision` nueva |
 | `etapas` | Columnas del Pipeline, con su evento de Meta | Si no hay ninguna etapa |
 | `conocimiento` | Base de conocimiento: `{pregunta, respuesta}`, `{bloque}` o `{archivo}` | Si no hay ninguna entrada |
 | `campos` | Campos personalizados de contactos | Los que falten por clave |

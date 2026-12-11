@@ -10,6 +10,7 @@ import {
 import { despachoDe, despachoSuperado } from "@/server/dispatch/outbox";
 import { SendError, sendText } from "@/server/inbox/send";
 import { guardarRespuestaDePrueba } from "@/server/lab/sandbox";
+import { retenerSiFueraDeHora } from "@/server/recordatorios/retener";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,12 @@ export const dynamic = "force-dynamic";
  * sandbox_violation · message_limit (022: el canal no admite más mensajes
  * hasta que el cliente escriba; hoy, el tope de TikTok) · dispatch_superado
  * (075: solo si el cerebro mandó `dispatchId` y `dropIfSuperseded`).
+ *
+ * 080 — Un recordatorio (el cliente lleva rato sin escribir) fuera de las
+ * horas de Ajustes → Agente no sale: se guarda y lo envía el barrido a la
+ * siguiente hora permitida. Responde 200 con `status: "scheduled"`, `sendAt`
+ * y como `messageId` el id del recordatorio retenido (`hfu_…`): el mensaje
+ * aún no existe, y un cerebro que espera un texto ahí no se rompe.
  */
 export async function POST(req: Request) {
   const denied = requireBotKey(req);
@@ -49,6 +56,7 @@ export async function POST(req: Request) {
       aiEnabled: schema.conversation.aiEnabled,
       handoffAt: schema.conversation.handoffAt,
       isTest: schema.conversation.isTest,
+      lastInboundAt: schema.conversation.lastInboundAt,
     })
     .from(schema.conversation)
     .where(
@@ -101,6 +109,23 @@ export async function POST(req: Request) {
       text: body.data.text,
     });
     return Response.json({ messageId: guardada.messageId, status: "sent" });
+  }
+
+  const retenido = await retenerSiFueraDeHora({
+    organizationId,
+    conversationId: body.data.conversationId,
+    texto: body.data.text,
+    ultimoEntrante: conv.lastInboundAt,
+  });
+  if (retenido) {
+    console.info(
+      `[bot] recordatorio en ${body.data.conversationId} retenido hasta ${retenido.sendAt.toISOString()} (fuera de horario)`
+    );
+    return Response.json({
+      messageId: retenido.id,
+      status: "scheduled",
+      sendAt: retenido.sendAt.toISOString(),
+    });
   }
 
   try {

@@ -14,6 +14,7 @@ import { agendaEnabled } from "@/server/agenda/flag";
 import { leerConfigDespacho, urlSaludCerebro } from "@/server/brains/config";
 import { getBrainHealth } from "@/server/bot/status";
 import { HORAS_REACTIVACION_MAX } from "@/server/inbox/reactivacion";
+import { esHora, MAX_HORAS, normalizarHoras } from "@/lib/recordatorios";
 
 
 export const GET = conSesion(async (session) => {
@@ -36,6 +37,8 @@ export const GET = conSesion(async (session) => {
       greeting: p.greeting,
       // 076 — Tras cuántas horas sin que el equipo escriba vuelve la IA sola.
       reactivateAfterHours: p.reactivateAfterHours,
+      // 080 — A qué horas salen los recordatorios; null = a cualquier hora.
+      followUpTimes: normalizarHoras(p.followUpTimes),
       // 034
       role: rolDe(p.role).clave,
       tools: herramientasEfectivas(p.tools),
@@ -67,6 +70,12 @@ const putSchema = z.object({
     .max(HORAS_REACTIVACION_MAX, `Las horas no pueden pasar de ${HORAS_REACTIVACION_MAX} (30 días)`)
     .nullable()
     .optional(),
+  /** 080 — HH:MM en la zona del negocio; vacío o null = a cualquier hora. */
+  followUpTimes: z
+    .array(z.string().refine(esHora, "Cada hora debe ir como HH:MM (24 h)"))
+    .max(MAX_HORAS, `Como mucho ${MAX_HORAS} horas`)
+    .nullable()
+    .optional(),
   // 034 — Solo claves del catálogo; `escalar` se guarda siempre.
   tools: z
     .array(z.enum(CLAVES_HERRAMIENTA as [ClaveHerramienta, ...ClaveHerramienta[]]))
@@ -87,12 +96,13 @@ export const PUT = conSesion(async (session, req: Request) => {
   }
 
   const db = getDb();
-  const { tools, ...resto } = body.data;
+  const { tools, followUpTimes, ...resto } = body.data;
   const updated = await db
     .update(schema.agentProfile)
     .set({
       ...resto,
       ...(tools ? { tools: herramientasEfectivas(tools) } : {}),
+      ...(followUpTimes !== undefined ? { followUpTimes: normalizarHoras(followUpTimes) } : {}),
       updatedAt: new Date(),
     })
     .where(scoped(schema.agentProfile.organizationId, session.organizationId))

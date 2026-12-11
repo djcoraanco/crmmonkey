@@ -117,6 +117,13 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
           description:
             "Cuándo vuelve la IA sola a una conversación en pausa (porque contestó alguien del equipo o el agente la pasó a una persona): cuando el cliente escribe y el equipo lleva estas horas sin escribirle. null = nunca, solo se reactiva a mano. Nunca vuelve tras hostilidad ni con una pausa manual con fecha vigente.",
         },
+        followUpTimes: {
+          type: ["array", "null"],
+          items: { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" },
+          maxItems: 12,
+          description:
+            "A qué horas (HH:MM de 24 h, zona del negocio) pueden salir los recordatorios del agente a un cliente que dejó de responder, p. ej. [\"08:00\",\"14:00\",\"18:00\"]. Fuera de ellas el recordatorio espera a la siguiente. null o [] = a cualquier hora. Las respuestas a lo que el cliente escribe salen siempre al momento.",
+        },
       },
       additionalProperties: false,
     },
@@ -125,7 +132,7 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
       handler: h(profile.PUT),
       method: "PUT",
       path: "/api/v1/agent/profile",
-      body: solo(a, ["name", "tone", "instructions", "escalationRules", "greeting", "tools", "enabled", "reactivateAfterHours"]),
+      body: solo(a, ["name", "tone", "instructions", "escalationRules", "greeting", "tools", "enabled", "reactivateAfterHours", "followUpTimes"]),
     }),
   },
   {

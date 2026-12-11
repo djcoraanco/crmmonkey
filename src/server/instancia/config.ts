@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { esHora, MAX_HORAS, normalizarHoras } from "@/lib/recordatorios";
 import { CAPI_EVENTS } from "@/lib/capi-events";
 import { claveDeEtiqueta, FIELD_TYPES, type FieldType } from "@/lib/custom-fields";
 import { isValidHex } from "@/lib/branding";
@@ -89,6 +90,11 @@ const esquema = z
         instruccionesArchivo: texto(200).optional(),
         reglasDeEscalado: texto(4000).optional(),
         reactivarTrasHoras: z.number().int().min(1).max(720).nullable().optional(),
+        /** 080 — HH:MM (24 h) a las que pueden salir los recordatorios; [] = a cualquier hora. */
+        horasDeRecordatorios: z
+          .array(z.string().trim().refine(esHora, "hora HH:MM de 24 h, p. ej. 08:00"))
+          .max(MAX_HORAS)
+          .optional(),
       })
       .optional(),
     etapas: z
@@ -183,6 +189,8 @@ export type ConfigInstancia = {
     instructions: string | null;
     escalationRules: string | null;
     reactivateAfterHours: number | null;
+    /** 080 — Ausente: no se toca lo que haya en Ajustes → Agente. */
+    followUpTimes?: string[] | null;
   };
   etapas?: { name: string; kind: "open" | "won" | "lost"; capiEvent: string | null }[];
   conocimiento: EntradaKb[];
@@ -232,6 +240,9 @@ export function leerConfigInstancia(
       instructions: instrucciones,
       escalationRules: c.agente.reglasDeEscalado ?? null,
       reactivateAfterHours: c.agente.reactivarTrasHoras === undefined ? 24 : c.agente.reactivarTrasHoras,
+      ...(c.agente.horasDeRecordatorios !== undefined
+        ? { followUpTimes: normalizarHoras(c.agente.horasDeRecordatorios) }
+        : {}),
     };
   }
 

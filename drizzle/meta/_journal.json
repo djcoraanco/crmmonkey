@@ -246,6 +246,13 @@
       "when": 1796678931999,
       "tag": "0034_citas_cada_n_minutos",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796998644911,
+      "tag": "0035_recordatorios_en_horario",
+      "breakpoints": true
     }
   ]
 }

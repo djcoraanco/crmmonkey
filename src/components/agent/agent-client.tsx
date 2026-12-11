@@ -17,6 +17,7 @@ import {
   ROLES,
   type ClaveHerramienta,
 } from "@/lib/agent-roles";
+import { horaLegible, leerHoras } from "@/lib/recordatorios";
 
 type Profile = {
   enabled: boolean;
@@ -27,6 +28,8 @@ type Profile = {
   greeting: string | null;
   /** 076 — Horas sin que el equipo escriba para que la IA vuelva sola; null = nunca. */
   reactivateAfterHours: number | null;
+  /** 080 — A qué horas salen los recordatorios (HH:MM); null = a cualquier hora. */
+  followUpTimes: string[] | null;
   /** 034 */
   role: string;
   tools: ClaveHerramienta[];
@@ -299,6 +302,10 @@ function ProfileSection({
 }) {
   const [form, setForm] = useState(profile);
   useEffect(() => setForm(profile), [profile]);
+  const horasComoTexto = (h: string[] | null) => (h ?? []).join(", ");
+  const [horasTexto, setHorasTexto] = useState(horasComoTexto(profile.followUpTimes));
+  useEffect(() => setHorasTexto(horasComoTexto(profile.followUpTimes)), [profile]);
+  const horas = leerHoras(horasTexto);
 
   return (
     <Card>
@@ -388,7 +395,31 @@ function ProfileSection({
             Vacío = nunca: la conversación sigue con tu equipo hasta que reactives la IA a mano.
           </p>
         </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="agent-followup-times">Horario de los recordatorios</Label>
+          <p className="text-[12px] text-text-3">
+            Cuando un cliente deja de responder, el agente le escribe un recordatorio horas
+            después. Con un horario, el recordatorio no sale de madrugada: espera a la siguiente
+            de estas horas (o sale en el acto si llega dentro de la hora siguiente a una de
+            ellas). Las respuestas a lo que el cliente escribe salen siempre al momento.
+          </p>
+          <Input
+            id="agent-followup-times"
+            placeholder="8:00, 14:00, 18:00"
+            value={horasTexto}
+            onChange={(e) => setHorasTexto(e.target.value)}
+            aria-invalid={!horas.ok}
+          />
+          <p className={horas.ok ? "text-[12px] text-text-3" : "text-[12px] text-danger-text"} role={horas.ok ? undefined : "alert"}>
+            {!horas.ok
+              ? horas.error
+              : horas.horas.length
+                ? `Saldrán a las ${horas.horas.map(horaLegible).join(", ")} (hora del negocio).`
+                : "Vacío = a cualquier hora, en cuanto el agente lo decida."}
+          </p>
+        </div>
         <Button
+          disabled={!horas.ok}
           onClick={() => {
             // 034 — Solo lo de esta tarjeta: el formulario guarda una copia
             // del perfil de cuando se abrió, y mandarla entera pisaría las
@@ -402,6 +433,7 @@ function ProfileSection({
               escalationRules,
               greeting,
               reactivateAfterHours,
+              followUpTimes: horas.ok && horas.horas.length ? horas.horas : null,
             });
           }}
         >

@@ -263,3 +263,19 @@ describe("subir la revisión también renombra el negocio y la marca", () => {
     expect(s.nombres).toBeNull();
   });
 });
+
+describe("080 — horas de los recordatorios en el archivo", () => {
+  it("se leen ordenadas y llegan al agente; ausentes no tocan lo de la app", () => {
+    const con = ok({ agente: { nombre: "A", horasDeRecordatorios: ["18:00", "08:00", "14:00"] } });
+    expect(con.agente?.followUpTimes).toEqual(["08:00", "14:00", "18:00"]);
+    const vacio = ok({ agente: { nombre: "A", horasDeRecordatorios: [] } });
+    expect(vacio.agente?.followUpTimes).toBeNull();
+    const sin = ok({ agente: { nombre: "A" } });
+    expect(sin.agente && "followUpTimes" in sin.agente).toBe(false);
+  });
+
+  it("rechaza una hora mal escrita", () => {
+    const r = leerConfigInstancia({ agente: { nombre: "A", horasDeRecordatorios: ["8am"] } }, () => null);
+    expect(r.ok).toBe(false);
+  });
+});

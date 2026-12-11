@@ -776,6 +776,12 @@ export const agentProfile = pgTable(
      * todas: lo que tiene una instalación que actualiza.
      */
     tools: jsonb("tools").$type<string[]>(),
+    /**
+     * 080 — A qué horas (HH:MM, zona del negocio) pueden salir los
+     * recordatorios del agente (`src/lib/recordatorios.ts`). `null` = a
+     * cualquier hora, como siempre.
+     */
+    followUpTimes: jsonb("follow_up_times").$type<string[]>(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -1795,5 +1801,38 @@ export const customFieldValue = pgTable(
   (t) => [
     uniqueIndex("custom_field_value_field_entity_uq").on(t.fieldId, t.entityId),
     index("custom_field_value_org_entity_idx").on(t.organizationId, t.entityId),
+  ]
+);
+
+/**
+ * 080 — Recordatorio del agente retenido hasta una hora permitida
+ * (`agent_profile.follow_up_times`). Uno pendiente por conversación como
+ * mucho: uno nuevo reemplaza al anterior. Lo envía el barrido de
+ * `src/server/recordatorios/worker.ts`; si el cliente escribió mientras
+ * tanto, o la IA se pausó, se descarta.
+ */
+export const heldFollowUp = pgTable(
+  "held_follow_up",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => conversation.id, { onDelete: "cascade" }),
+    texto: text("texto").notNull(),
+    sendAt: timestamp("send_at").notNull(),
+    status: text("status", { enum: ["pendiente", "enviando", "enviado", "descartado"] })
+      .notNull()
+      .default("pendiente"),
+    /** Por qué se descartó (cliente_escribio, ia_pausada, ventana_cerrada…). */
+    motivo: text("motivo"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("held_follow_up_due_idx").on(t.status, t.sendAt),
+    index("held_follow_up_conv_idx").on(t.organizationId, t.conversationId),
   ]
 );
