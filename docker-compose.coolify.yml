@@ -38,8 +38,8 @@ services:
       CHANNELS: ${CHANNELS:-whatsapp,instagram,messenger,tiktok}
       AGENDA: ${AGENDA:-on}
       ATRIBUCION: ${ATRIBUCION:-on}
-      # API pública (n8n, scripts) y MCP: on para encenderla. docs/api-v1.md
-      API_V1: ${API_V1:-}
+      # API pública (n8n, scripts) y MCP, encendida para los recordatorios. docs/api-v1.md
+      API_V1: ${API_V1:-on}
       SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-}
       SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
       SUPERADMIN_NAME: ${SUPERADMIN_NAME:-Administrador}

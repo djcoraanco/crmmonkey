@@ -11,14 +11,18 @@
       "thu": [{ "start": "09:00", "end": "18:00" }],
       "fri": [{ "start": "09:00", "end": "18:00" }]
     },
-    "duracionMinutos": 30
+    "duracionMinutos": 30,
+    "inicioCadaMinutos": 30,
+    "avisoMinimoHoras": 2,
+    "diasAdelante": 14
   },
   "agente": {
     "nombre": "Asistente",
     "tono": "Cálido, claro y breve.",
     "saludo": "Hola, en qué le puedo ayudar?",
     "instruccionesArchivo": "agente.example.md",
-    "reglasDeEscalado": "Pasa la conversación a una persona si el cliente lo pide o pregunta algo que no está en el conocimiento."
+    "reglasDeEscalado": "Pasa la conversación a una persona si el cliente lo pide o pregunta algo que no está en el conocimiento.",
+    "horasDeRecordatorios": ["08:00", "14:00", "18:00"]
   },
   "etapas": [
     { "nombre": "Nuevo", "tipo": "open", "eventoMeta": "Lead" },
@@ -31,7 +35,11 @@
     { "pregunta": "Dónde están ubicados?", "respuesta": "Dirección del negocio." }
   ],
   "campos": [
-    { "etiqueta": "Interés", "tipo": "select", "opciones": ["Opción A", "Opción B"] }
+    { "etiqueta": "Interés", "tipo": "select", "opciones": ["Opción A", "Opción B"] },
+    { "etiqueta": "Horario preferido", "tipo": "select", "opciones": ["Mañana", "Mediodía", "Tarde/noche", "Sin definir"] },
+    { "etiqueta": "Correo electrónico", "tipo": "text" },
+    { "etiqueta": "WhatsApp", "tipo": "text" },
+    { "etiqueta": "Descuento aplicado", "tipo": "boolean" }
   ],
   "servicios": [
     { "categoria": "General", "nombre": "Servicio de ejemplo", "precio": { "tipo": "from", "monto": 1000 } }

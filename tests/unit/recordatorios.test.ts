@@ -10,7 +10,7 @@ import {
 
 /**
  * 080 — Los recordatorios del agente no salen de madrugada: esperan a la
- * siguiente hora permitida (8:00, 14:00, 18:00 en Plaza Saint Michelle).
+ * siguiente hora permitida (8:00, 14:00, 18:00 en Plaza Central).
  */
 
 const TZ = "America/Santo_Domingo"; // UTC-4 todo el año

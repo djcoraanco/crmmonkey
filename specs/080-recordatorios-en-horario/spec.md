@@ -3,7 +3,7 @@
 ## Problema
 
 El cerebro (Nea) manda UN recordatorio a quien deja de responder,
-`FOLLOWUP_HOURS` (4 h) después, a la hora que caiga. En Plaza Saint Michelle
+`FOLLOWUP_HOURS` (4 h) después, a la hora que caiga. En Plaza Central
 los clientes escriben de noche y el recordatorio les llegaba de madrugada.
 El CRM no decide cuándo lo piensa el cerebro, pero todo lo que el cerebro
 manda pasa por `POST /api/bot/messages`.

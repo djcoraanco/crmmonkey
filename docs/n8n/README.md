@@ -6,7 +6,7 @@ y le avisa al CRM cuáles salieron. Flujo listo para importar:
 
 ## 1. En el CRM
 
-1. Variable de entorno `API_V1=on` y Redeploy.
+1. Variable de entorno `API_V1=on` y Redeploy (el compose de Coolify ya la trae encendida).
 2. Ajustes → API y MCP → crea una llave llamada «n8n» con los permisos **read**
    y **operate**. Cópiala: se ve una sola vez (empieza con `vk_`).
 

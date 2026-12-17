@@ -101,7 +101,7 @@ describe("un día con más horas de las que Nea guarda (24)", () => {
 });
 
 describe("sin fecha, el reparto no se queda en la mañana", () => {
-  it("lunes de Plaza Saint Michelle: 3 horas a lo largo del día, la tarde incluida", () => {
+  it("lunes de Plaza Central: 3 horas a lo largo del día, la tarde incluida", () => {
     const lunes = "2026-12-07";
     const candidatos = expandWorkingDayToUtc(
       lunes,

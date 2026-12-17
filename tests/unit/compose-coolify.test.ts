@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 describe("docker-compose.coolify.yml", () => {
   const compose = readFileSync(path.resolve(import.meta.dirname, "..", "..", "docker-compose.coolify.yml"), "utf8");
 
-  it.each(["CHANNELS", "AGENDA", "ATRIBUCION", "BRAIN_HEALTH_URL", "BRAIN_DISPATCH_URL"])(
+  it.each(["CHANNELS", "AGENDA", "ATRIBUCION", "API_V1", "BRAIN_HEALTH_URL", "BRAIN_DISPATCH_URL"])(
     "%s cae a su valor por defecto aunque Coolify la cree vacía",
     (v) => {
       expect(compose).toContain("${" + v + ":-");

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { etapaAlAgendar, type EtapaPipeline } from "@/server/agenda/etapa-al-agendar";
 
-/** El pipeline de Marcial RD: «Sin respuesta» va antes de la etapa de cita. */
+/** El pipeline de Estudio Demo: «Sin respuesta» va antes de la etapa de cita. */
 const etapas: EtapaPipeline[] = [
   { id: "nuevo", kind: "open", capiEvent: "Lead" },
   { id: "conversacion", kind: "open", capiEvent: "Contact" },

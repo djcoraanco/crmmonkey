@@ -7,6 +7,13 @@ dueño edite después en la app nunca se pisa.
 
 Para empezar: copia `instancia.example.json` a `instancia.json` y ajústalo.
 Sin `instancia.json`, la instancia arranca solo con lo del `.env`.
+Copia también `agente.example.md` a `agente.md`, cambia lo que está entre
+corchetes y apunta `instruccionesArchivo` a ese archivo.
+
+Las claves de la ficha que el agente guarda (`correo_electronico`, `whatsapp`…)
+tienen que coincidir con la etiqueta de un campo de `campos`. El campo
+«WhatsApp» es el que usan los recordatorios de citas por n8n:
+[docs/n8n](../docs/n8n/README.md).
 
 | Clave | Qué crea | Cuándo |
 |---|---|---|

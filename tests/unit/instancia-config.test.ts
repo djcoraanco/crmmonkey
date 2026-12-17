@@ -31,7 +31,7 @@ describe("leerConfigInstancia", () => {
     const dir = path.join(RAIZ, "config");
     const json = JSON.parse(readFileSync(path.join(dir, "instancia.example.json"), "utf8"));
     const c = ok(json, (rel) => readFileSync(path.join(dir, rel), "utf8"));
-    expect(c.agente?.instructions).toContain("Instrucciones del agente");
+    expect(c.agente?.instructions).toContain("# Agente de [NOMBRE DEL NEGOCIO]");
     expect(c.etapas?.[0]).toEqual({ name: "Nuevo", kind: "open", capiEvent: "Lead" });
   });
 
@@ -91,18 +91,18 @@ describe("leerConfigInstancia", () => {
 describe("leerConfigSuperadmin con la instancia", () => {
   const base = { SUPERADMIN_EMAIL: "a@b.co", SUPERADMIN_PASSWORD: "12345678" };
   const inst = ok({
-    organizacion: "Marcial RD",
+    organizacion: "Estudio Demo",
     negocio: "entrenamiento personalizado",
-    marca: { nombre: "Marcial RD", moneda: "DOP" },
+    marca: { nombre: "Estudio Demo", moneda: "DOP" },
     agente: { nombre: "Asistente", instrucciones: "Agenda evaluaciones" },
     etapas: [{ nombre: "Nuevo", eventoMeta: "Lead" }],
   });
 
   it("toma organización, giro, marca, etapas y perfil del archivo", () => {
     const r = leerConfigSuperadmin(base, inst);
-    expect(r.ok && r.config.orgName).toBe("Marcial RD");
+    expect(r.ok && r.config.orgName).toBe("Estudio Demo");
     expect(r.ok && r.config.negocio).toBe("entrenamiento personalizado");
-    expect(r.ok && r.config.marca).toEqual({ name: "Marcial RD", currency: "DOP" });
+    expect(r.ok && r.config.marca).toEqual({ name: "Estudio Demo", currency: "DOP" });
     expect(r.ok && r.config.etapas?.[0]?.name).toBe("Nuevo");
     expect(r.ok && r.config.perfil?.instructions).toBe("Agenda evaluaciones");
   });
@@ -111,7 +111,7 @@ describe("leerConfigSuperadmin con la instancia", () => {
     const r = leerConfigSuperadmin({ ...base, SUPERADMIN_ORG_NAME: "Otro", BRAND_CURRENCY: "USD" }, inst);
     expect(r.ok && r.config.orgName).toBe("Otro");
     expect(r.ok && r.config.marca?.currency).toBe("USD");
-    expect(r.ok && r.config.marca?.name).toBe("Marcial RD");
+    expect(r.ok && r.config.marca?.name).toBe("Estudio Demo");
   });
 });
 
@@ -254,9 +254,9 @@ describe("subir la revisión también renombra el negocio y la marca", () => {
     await sembrarInstancia(puerto, "org_1", base, "DOP");
     expect(s.nombres).toBeNull(); // sin revisión nueva, manda la app
 
-    const v2 = ok({ revision: 2, organizacion: "Plaza Saint Michelle", marca: { nombre: "Plaza Saint Michelle" }, conocimiento: [] });
+    const v2 = ok({ revision: 2, organizacion: "Plaza Central", marca: { nombre: "Plaza Central" }, conocimiento: [] });
     await sembrarInstancia(puerto, "org_1", v2, "DOP");
-    expect(s.nombres).toEqual({ organizacion: "Plaza Saint Michelle", marca: "Plaza Saint Michelle" });
+    expect(s.nombres).toEqual({ organizacion: "Plaza Central", marca: "Plaza Central" });
 
     s.nombres = null;
     await sembrarInstancia(puerto, "org_1", v2, "DOP");
