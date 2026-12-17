@@ -955,6 +955,8 @@ export const booking = pgTable(
     linkPending: boolean("link_pending").notNull().default(false),
     /** Conversación del Laboratorio: jamás llama a un conector real. */
     isTest: boolean("is_test").notNull().default(false),
+    /** 081 — La hora que ya se recordó al cliente; si la cita se mueve, deja de coincidir. */
+    remindedFor: timestamp("reminded_for"),
     notes: text("notes"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),

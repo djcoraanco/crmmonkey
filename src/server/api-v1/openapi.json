@@ -597,6 +597,67 @@
         }
       }
     },
+    "/bookings/reminders": {
+      "get": {
+        "summary": "Citas por recordar",
+        "description": "Permiso: read. Las citas activas de aquí a `hours` horas (24 por defecto) que aún no se han recordado, listas para una automatización (n8n). `whatsapp` va en dígitos con código de país; las que no tienen un número utilizable van en `sinWhatsapp`. Tras enviar, márcala con POST para que no vuelva a salir.",
+        "parameters": [
+          {
+            "name": "hours",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 168,
+              "default": 24
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`{ reminders: { bookingId, startUtc, nombre, whatsapp, whatsappOriginal, correo, fecha, hora }[], sinWhatsapp: [...] }`"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Marcar una cita como recordada",
+        "description": "Permiso: operate. Manda el `bookingId` y el `startUtc` tal como llegaron. Si la cita se mueve después, vuelve a salir como pendiente.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "bookingId",
+                  "startUtc"
+                ],
+                "properties": {
+                  "bookingId": {
+                    "type": "string"
+                  },
+                  "startUtc": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`{ ok: true }`"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/bookings": {
       "get": {
         "summary": "Citas en un rango",

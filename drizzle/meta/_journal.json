@@ -253,6 +253,13 @@
       "when": 1796998644911,
       "tag": "0035_recordatorios_en_horario",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797469423288,
+      "tag": "0036_cita_recordada",
+      "breakpoints": true
     }
   ]
 }

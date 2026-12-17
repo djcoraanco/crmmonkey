@@ -1,0 +1,1 @@
+ALTER TABLE "booking" ADD COLUMN "reminded_for" timestamp;
