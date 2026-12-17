@@ -35,6 +35,13 @@ export const MAX_INSTRUCCIONES = 8000;
 /** El de un bloque de conocimiento en Ajustes → Conocimiento. */
 export const MAX_BLOQUE = 8000;
 
+/** AAAA-MM-DD y que exista en el calendario (2026-02-31 no). */
+function esFecha(d: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const t = Date.parse(`${d}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+}
+
 const texto = (max: number) => z.string().trim().min(1).max(max);
 
 const intervaloSchema = z
@@ -79,6 +86,11 @@ const esquema = z
         inicioCadaMinutos: z.number().int().min(5).max(240).optional(),
         avisoMinimoHoras: z.number().int().min(0).max(168).optional(),
         diasAdelante: z.number().int().min(1).max(60).optional(),
+        /** Feriados y días sin citas (AAAA-MM-DD): se bloquean una vez en la agenda. */
+        diasCerrados: z
+          .array(z.string().trim().refine(esFecha, "fecha AAAA-MM-DD, p. ej. 2026-12-25"))
+          .max(100)
+          .optional(),
       })
       .optional(),
     agente: z
@@ -182,6 +194,8 @@ export type ConfigInstancia = {
   negocio?: string;
   marca?: { name?: string; accent?: string; currency?: Currency };
   agenda?: AgendaSemilla;
+  /** Fechas AAAA-MM-DD que se bloquean en la agenda. */
+  diasCerrados?: string[];
   agente?: {
     name: string;
     tone: string | null;
@@ -344,6 +358,7 @@ export function leerConfigInstancia(
       campos,
       servicios,
       respuestasRapidas,
+      ...(c.agenda?.diasCerrados ? { diasCerrados: c.agenda.diasCerrados } : {}),
     },
   };
 }

@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { leerConfigInstancia, type ConfigInstancia } from "@/server/instancia/config";
-import { sembrarInstancia, type PuertoInstancia } from "@/server/instancia/semilla";
+import { bloqueoDelDia, sembrarInstancia, type PuertoInstancia } from "@/server/instancia/semilla";
+import { buildCandidateSlots, filterFreeSlots } from "@/server/agenda/availability";
+import { DEFAULT_CALENDAR_SETTINGS } from "@/server/agenda/settings";
 import { leerConfigSuperadmin } from "@/server/auth/superadmin-seed";
 
 /**
@@ -125,6 +127,7 @@ function puertoEnMemoria() {
     instrucciones: null as string | null,
     tono: null as string | null,
     nombres: null as { organizacion?: string; marca?: string } | null,
+    cerrados: [] as string[],
     registro: null as Awaited<ReturnType<PuertoInstancia["registro"]>>,
   };
   const puerto: PuertoInstancia = {
@@ -155,6 +158,7 @@ function puertoEnMemoria() {
     reemplazarAgenda: async (_o, a) => {
       s.agenda = a;
     },
+    cerrarDias: async (_o, f) => s.cerrados.push(...f),
     renombrar: async (_o, n) => {
       s.nombres = n;
     },
@@ -277,5 +281,40 @@ describe("080 — horas de los recordatorios en el archivo", () => {
   it("rechaza una hora mal escrita", () => {
     const r = leerConfigInstancia({ agente: { nombre: "A", horasDeRecordatorios: ["8am"] } }, () => null);
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("días cerrados (feriados)", () => {
+  const TZ = "America/Santo_Domingo";
+  const horario = { fri: [{ start: "05:30", end: "12:30" }, { start: "15:00", end: "19:00" }] };
+
+  it("cada fecha se bloquea una sola vez, sin subir la revisión", async () => {
+    const { puerto, s } = puertoEnMemoria();
+    await sembrarInstancia(puerto, "org_1", ok({ zonaHoraria: TZ }), "DOP");
+    const una = ok({ zonaHoraria: TZ, agenda: { diasCerrados: ["2026-12-25"] } });
+    expect((await sembrarInstancia(puerto, "org_1", una, "DOP")).diasCerrados).toBe(1);
+    expect((await sembrarInstancia(puerto, "org_1", una, "DOP")).diasCerrados).toBeUndefined();
+    const dos = ok({ zonaHoraria: TZ, agenda: { diasCerrados: ["2026-12-25", "2027-01-01"] } });
+    await sembrarInstancia(puerto, "org_1", dos, "DOP");
+    expect(s.cerrados).toEqual(["2026-12-25", "2027-01-01"]);
+  });
+
+  it("el bloqueo deja el día sin ningún hueco, y el anterior intacto", () => {
+    const b = bloqueoDelDia("2026-12-25", horario, TZ)!;
+    expect(b).toEqual({ inicio: new Date("2026-12-25T09:30:00Z"), minutos: 810 });
+    const settings = { ...DEFAULT_CALENDAR_SETTINGS, weeklyHours: horario, timezone: TZ, slotMinutes: 30, startEveryMinutes: 15 };
+    const ocupado = [{ startUtc: b.inicio.toISOString(), endUtc: new Date(b.inicio.getTime() + b.minutos * 60_000).toISOString() }];
+    const libres = (f: string) =>
+      filterFreeSlots(buildCandidateSlots(settings, f, f), ocupado, { now: new Date("2026-12-17T12:00:00Z"), minNoticeHours: 2, timezone: TZ }).length;
+    expect(buildCandidateSlots(settings, "2026-12-25", "2026-12-25").length).toBeGreaterThan(0);
+    expect(libres("2026-12-25")).toBe(0);
+    expect(libres("2026-12-18")).toBeGreaterThan(0);
+  });
+
+  it("un día que no se abre no necesita bloqueo, y una fecha falsa se rechaza", () => {
+    expect(bloqueoDelDia("2026-12-26", horario, TZ)).toBeNull();
+    for (const d of ["2026-02-31", "25/12/2026"]) {
+      expect(leerConfigInstancia({ agenda: { diasCerrados: [d] } }, sinArchivos).ok).toBe(false);
+    }
   });
 });

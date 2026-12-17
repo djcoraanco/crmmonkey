@@ -3,6 +3,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/db/ids";
 import { llaveServicio, type ServicioSemilla } from "@/lib/services";
+import { dayIsoInTz, weekdayKeyOf, zonedWallClockToUtc, type Interval } from "@/lib/time/slots";
 import type { AgendaSemilla, CampoSemilla, ConfigInstancia, EntradaKb } from "./config";
 
 /**
@@ -15,7 +16,8 @@ import type { AgendaSemilla, CampoSemilla, ConfigInstancia, EntradaKb } from "./
  *  - campos: los que falten por clave;
  *  - servicios: los que falten por categoría + nombre;
  *  - respuestas rápidas: las que falten por atajo;
- *  - agenda: si nunca se guardó (después manda Ajustes → Agenda).
+ *  - agenda: si nunca se guardó (después manda Ajustes → Agenda);
+ *  - días cerrados: un bloqueo por fecha, los que no se hayan puesto antes.
  *
  * Al subir `revision` en el archivo, el siguiente arranque REEMPLAZA una
  * vez el agente (nombre, tono, saludo, instrucciones, escalado), todo el
@@ -39,6 +41,8 @@ export type RegistroInstancia = {
   campos: string[];
   servicios: string[];
   atajos: string[];
+  /** Fechas cerradas ya bloqueadas: si el dueño quita el bloqueo, no vuelve. */
+  diasCerrados?: string[];
   /** La `revision` del archivo ya aplicada (1 si nunca se dijo). */
   revision?: number;
 };
@@ -62,6 +66,8 @@ export interface PuertoInstancia {
   /** Pone la agenda del archivo (crea la fila si no existe). */
   reemplazarAgenda(orgId: string, agenda: AgendaSemilla): Promise<void>;
   crearAgenda(orgId: string, agenda: AgendaSemilla): Promise<void>;
+  /** Bloquea estas fechas en la agenda; devuelve cuántas bloqueó. */
+  cerrarDias(orgId: string, fechas: string[]): Promise<number>;
   /** Pone el nombre del negocio y/o el de la marca (lo demás de la marca se queda). */
   renombrar(orgId: string, nombres: { organizacion?: string; marca?: string }): Promise<void>;
 }
@@ -72,6 +78,8 @@ export type ResultadoInstancia = {
   servicios: number;
   respuestasRapidas: number;
   agenda: "creada" | "existente" | "omitida";
+  /** Fechas bloqueadas en este arranque; ausente si no había nuevas. */
+  diasCerrados?: number;
   /** Revisión nueva aplicada: instrucciones y conocimiento reemplazados. */
   revision?: number;
 };
@@ -149,15 +157,41 @@ export async function sembrarInstancia(
     r.agenda = "creada";
   }
 
+  // Después de la agenda: el bloqueo cubre el horario que quedó vigente.
+  const cerradosYa = new Set(previo?.diasCerrados ?? []);
+  const cerradosNuevos = [...new Set(cfg.diasCerrados ?? [])].filter((d) => !cerradosYa.has(d));
+  if (cerradosNuevos.length) r.diasCerrados = await puerto.cerrarDias(orgId, cerradosNuevos);
+
   const union = (a: Set<string>, b: string[]) => [...new Set([...a, ...b])];
   await puerto.guardarRegistro(orgId, {
     kb: Boolean(previo?.kb) || cfg.conocimiento.length > 0,
     campos: union(yaSembrado.campos, cfg.campos.map((c) => c.key)),
     servicios: union(yaSembrado.servicios, cfg.servicios.map(llaveServicio)),
     atajos: union(yaSembrado.atajos, cfg.respuestasRapidas.map((q) => q.atajo)),
+    diasCerrados: union(cerradosYa, cerradosNuevos),
     revision: Math.max(revision, previo?.revision ?? 1),
   });
   return r;
+}
+
+/**
+ * PURA: el bloqueo que tapa un día entero, de la primera apertura al último
+ * cierre. `null` si ese día de la semana no se abre: no hay nada que tapar.
+ */
+export function bloqueoDelDia(
+  fecha: string,
+  horario: Partial<Record<string, Interval[]>>,
+  timezone: string
+): { inicio: Date; minutos: number } | null {
+  const dia = weekdayKeyOf(fecha, timezone);
+  const tramos = (dia && horario[dia]) || [];
+  if (!tramos.length) return null;
+  const abre = tramos.map((t) => t.start).sort()[0]!;
+  const cierra = tramos.map((t) => t.end).sort().at(-1)!;
+  const inicio = zonedWallClockToUtc(fecha, abre, timezone);
+  const fin = zonedWallClockToUtc(fecha, cierra, timezone);
+  if (!inicio || !fin) return null;
+  return { inicio, minutos: Math.round((fin.getTime() - inicio.getTime()) / 60_000) };
 }
 
 /* ---------------- Implementación con Drizzle ---------------- */
@@ -202,6 +236,7 @@ export function puertoInstanciaDrizzle(db: Db): PuertoInstancia {
         campos: listaDeTexto(v.campos),
         servicios: listaDeTexto(v.servicios),
         atajos: listaDeTexto(v.atajos),
+        diasCerrados: listaDeTexto(v.diasCerrados),
       };
     },
     async guardarRegistro(orgId, registro) {
@@ -328,6 +363,42 @@ export function puertoInstanciaDrizzle(db: Db): PuertoInstancia {
           target: schema.calendarSettings.organizationId,
           set: { ...valores, updatedAt: new Date() },
         });
+    },
+    async cerrarDias(orgId, fechas) {
+      const [a] = await db
+        .select({ weeklyHours: schema.calendarSettings.weeklyHours, timezone: schema.calendarSettings.timezone })
+        .from(schema.calendarSettings)
+        .where(eq(schema.calendarSettings.organizationId, orgId))
+        .limit(1);
+      if (!a) return 0;
+      const hoy = dayIsoInTz(new Date(), a.timezone);
+      let n = 0;
+      for (const fecha of fechas) {
+        const b = fecha < hoy ? null : bloqueoDelDia(fecha, a.weeklyHours as Partial<Record<string, Interval[]>>, a.timezone);
+        if (!b) continue;
+        // Si ya hay una cita justo a la apertura, el índice único rechaza el
+        // bloqueo: entra un minuto después (esa primera hora ya está ocupada).
+        for (const corre of [0, 1]) {
+          const filas = await db
+            .insert(schema.booking)
+            .values({
+              id: newId("booking"),
+              organizationId: orgId,
+              kind: "block",
+              source: "manual",
+              scheduledAt: new Date(b.inicio.getTime() + corre * 60_000),
+              durationMinutes: b.minutos - corre,
+              notes: "Cerrado (feriado)",
+            })
+            .onConflictDoNothing()
+            .returning({ id: schema.booking.id });
+          if (filas.length) {
+            n++;
+            break;
+          }
+        }
+      }
+      return n;
     },
     async renombrar(orgId, nombres) {
       const meta = await metadataDe(db, orgId);
