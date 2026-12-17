@@ -104,8 +104,58 @@ export type ConsultaDeHuecos = {
   perDay: number | null;
 };
 
-/** Cuántas horas de UN día se entregan, como mucho, al preguntar por ese día. */
-export const HUECOS_POR_FECHA = 64;
+/**
+ * Cuántas horas de UN día se entregan, como mucho, al preguntar por ese día.
+ *
+ * NO lo subas: es el tope de Nea (`MAX_OFFERED_DIA` en app/tools.py), que se
+ * queda con las primeras 24 y tira el resto. Con 64 y citas cada 15 min, de un
+ * lunes de 5:30 a 19:00 solo veía hasta las 11:15 y decía que no había tarde.
+ */
+export const HUECOS_POR_FECHA = 24;
+
+/**
+ * PURA: las horas que el cliente nombró con minutos («9:15», «9 y cuarto»,
+ * «un cuarto para las 9»), como HH:MM. Sin a. m./p. m. fiable, van las dos.
+ */
+export function horasNombradas(textos: readonly string[]): Set<string> {
+  const out = new Set<string>();
+  const agregar = (h: number, m: number) => {
+    if (h < 0 || h > 23 || m > 59) return;
+    const mm = String(m).padStart(2, "0");
+    out.add(`${String(h).padStart(2, "0")}:${mm}`);
+    if (h <= 12) out.add(`${String((h + 12) % 24).padStart(2, "0")}:${mm}`);
+  };
+  for (const t of textos) {
+    for (const m of t.matchAll(/(?<!\d)(\d{1,2})\s?[:.]\s?([0-5]\d)(?!\d)/g)) agregar(Number(m[1]), Number(m[2]));
+    for (const m of t.matchAll(/(?<!\d)(\d{1,2})\s+y\s+(?:cuarto|quince|15)(?!\d)/gi)) agregar(Number(m[1]), 15);
+    for (const m of t.matchAll(/(?<!\d)(\d{1,2})\s+menos\s+(?:cuarto|quince|15)(?!\d)/gi)) agregar(Number(m[1]) - 1, 45);
+    for (const m of t.matchAll(/cuarto\s+para\s+las?\s+(\d{1,2})(?!\d)/gi)) agregar(Number(m[1]) - 1, 45);
+  }
+  return out;
+}
+
+/**
+ * PURA: las horas de un día que se entregan cuando no caben todas. Primero
+ * las que el cliente nombró, luego las en punto y las y media, y con lo que
+ * sobre, las intermedias; cada grupo repartido a lo largo del día.
+ */
+export function elegirDelDia(
+  slots: AvailableSlot[],
+  tope: number,
+  timezone: string,
+  nombradas: ReadonlySet<string> = new Set()
+): AvailableSlot[] {
+  if (slots.length <= tope) return slots;
+  const hora = (s: AvailableSlot) => timeInTz(s.startUtc, timezone);
+  const pedidas = slots.filter((s) => nombradas.has(hora(s)));
+  const resto = slots.filter((s) => !nombradas.has(hora(s)));
+  const redonda = (s: AvailableSlot) => /:(00|30)$/.test(hora(s));
+  const elegidas = new Set<AvailableSlot>();
+  for (const grupo of [pedidas, resto.filter(redonda), resto.filter((s) => !redonda(s))]) {
+    for (const s of aLoLargoDelDia(grupo, tope - elegidas.size)) elegidas.add(s);
+  }
+  return slots.filter((s) => elegidas.has(s));
+}
 
 /**
  * PURA: si un día trae más huecos que el tope, elige `tope` repartidos a lo
@@ -128,7 +178,7 @@ export function aLoLargoDelDia<T>(slots: T[], tope: number): T[] {
  * `todos` son los libres del rango consultado (ordenados); `candidatosDelDia`,
  * cuántos turnos tiene ese día en el horario semanal, para distinguir cerrado
  * de lleno. Con `date`, `limit`/`perDay`/`days` no aplican: se devuelve el día
- * completo (hasta `HUECOS_POR_FECHA`, repartidos a lo largo del día). Sin BD
+ * completo (hasta `HUECOS_POR_FECHA`, elegidos con `elegirDelDia`). Sin BD
  * ni reloj: tests/unit/agenda-huecos-por-fecha.test.ts.
  */
 export function armarHuecos(input: {
@@ -142,6 +192,8 @@ export function armarHuecos(input: {
   days?: number;
   date?: string | null;
   candidatosDelDia?: number;
+  /** Horas (HH:MM) que el cliente nombró: con `date`, van primero. */
+  nombradas?: ReadonlySet<string>;
 }): { slots: SpreadSlot[]; query: ConsultaDeHuecos } {
   const { timezone, now } = input;
   const hoy = dayIsoInTz(now, timezone);
@@ -160,9 +212,11 @@ export function armarHuecos(input: {
         query: { ...base, status: "beyond_horizon", coveredUntil: null },
       };
     }
-    const delDia = aLoLargoDelDia(
+    const delDia = elegirDelDia(
       input.todos.filter((s) => diaDe(s) === date),
-      HUECOS_POR_FECHA
+      HUECOS_POR_FECHA,
+      timezone,
+      input.nombradas
     );
     const slots = spreadByDay(delDia, {
       timezone,

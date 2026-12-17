@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { apiError } from "@/lib/api";
 import { scoped } from "@/lib/db/tenant";
@@ -10,7 +10,12 @@ import {
   computeAvailability,
 } from "@/server/agenda/availability";
 import { getSettings } from "@/server/agenda/settings";
-import { armarHuecos, daysWithAgenda } from "@/server/agenda/spread";
+import {
+  armarHuecos,
+  daysWithAgenda,
+  horasNombradas,
+  HUECOS_POR_FECHA,
+} from "@/server/agenda/spread";
 import { replaceOffers } from "@/server/agenda/offers";
 
 export const dynamic = "force-dynamic";
@@ -110,6 +115,11 @@ export async function GET(req: Request) {
         ...(date ? { fromISO: date, toISO: date } : {}),
       })
     : [];
+  // Si el día no cabe entero, la hora que el cliente pidió («9:15») va sí o sí.
+  const nombradas =
+    date && todos.length > HUECOS_POR_FECHA
+      ? horasNombradas(await ultimosTextos(organizationId, conversationId))
+      : undefined;
   const { slots, query } = armarHuecos({
     todos,
     timezone: settings.timezone,
@@ -119,6 +129,7 @@ export async function GET(req: Request) {
     perDay,
     days,
     date,
+    nombradas,
     candidatosDelDia:
       date && dentro ? buildCandidateSlots(settings, date, date).length : 0,
   });
@@ -150,6 +161,23 @@ export async function GET(req: Request) {
     diasConAgenda: daysWithAgenda(slots),
     query,
   });
+}
+
+/** Lo último que escribió el cliente. */
+async function ultimosTextos(organizationId: string, conversationId: string): Promise<string[]> {
+  const filas = await getDb()
+    .select({ text: schema.message.text })
+    .from(schema.message)
+    .where(
+      scoped(
+        schema.message.organizationId,
+        organizationId,
+        and(eq(schema.message.conversationId, conversationId), eq(schema.message.direction, "in"))
+      )
+    )
+    .orderBy(desc(schema.message.createdAt))
+    .limit(5);
+  return filas.map((f) => f.text ?? "");
 }
 
 /** YYYY-MM-DD que además existe en el calendario (nada de 2026-02-31). */

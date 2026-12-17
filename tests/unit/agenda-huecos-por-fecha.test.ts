@@ -191,7 +191,7 @@ describe("repartidos a lo largo del día cuando no caben", () => {
     expect(query.status).toBe("available");
     expect(slots).toHaveLength(HUECOS_POR_FECHA);
     expect(slots[0]!.time).toBe("08:00");
-    expect(slots[slots.length - 1]!.time).toBe("19:50");
+    expect(slots[slots.length - 1]!.time).toBe("19:30");
     expect(horas(slots).filter((h) => h >= "12:00").length).toBeGreaterThan(10);
   });
 });
